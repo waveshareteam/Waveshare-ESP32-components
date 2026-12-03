@@ -14,7 +14,7 @@ jobs:
   manifest-check:
     runs-on: ubuntu-latest
     outputs:
-      components: ${{ steps.check.outputs.components }}
+      matrix: ${{ steps.check.outputs.matrix }}
       count: ${{ steps.check.outputs.count }}
     steps:
       - uses: actions/checkout@v4
@@ -43,10 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: ${{ fromJson(needs.manifest-check.outputs.components) }}
-        idf_version:
-          - v5.5.5
-          - v6.0.2
+        include: ${{ fromJson(needs.manifest-check.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
         with:

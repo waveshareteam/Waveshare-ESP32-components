@@ -9,7 +9,8 @@ from pathlib import Path, PurePosixPath
 
 REPO = Path.cwd()
 SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$")
-COMPONENT_ROOTS = ("bsp", "sensor", "display/lcd", "display/oled", "display/touch", "lora")
+COMPONENT_ROOTS = ("bsp", "sensor", "display/lcd", "display/oled", "display/touch", "display/epaper", "lora")
+EPAPER_3IN97_DIR = "display/epaper/epaper_3in97"
 LCD5_BSP_DIR = "bsp/esp32_p4_wifi6_touch_lcd_5"
 HX8394_DIR = "display/lcd/esp_lcd_hx8394"
 LCD5_REQUIRED_FILES = {
@@ -587,8 +588,12 @@ def write_outputs(components):
     output_path = os.environ.get("GITHUB_OUTPUT")
     if not output_path:
         return
+    matrix = []
+    for component in components:
+        idf_versions = ("v6.1",) if component == EPAPER_3IN97_DIR else ("v5.5.5", "v6.0.2")
+        matrix.extend({"component": component, "idf_version": version} for version in idf_versions)
     with open(output_path, "a", encoding="utf-8") as output:
-        output.write(f"components={json.dumps(components)}\n")
+        output.write(f"matrix={json.dumps(matrix)}\n")
         output.write(f"count={len(components)}\n")
 
 
