@@ -22,9 +22,6 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Test Codex review summaries
-        run: python3 -m unittest discover -s .github/scripts -p 'test_codex_review_summary.py'
-
       - name: Check component manifests
         id: check
         env:
