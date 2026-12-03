@@ -1,0 +1,6 @@
+version: "0.1.0"
+description: "3.97inch e-Paper driver for the Waveshare SSD1677 monochrome SPI panel"
+url: "https://www.waveshare.net/wiki/3.97inch_e-Paper_HAT+"
+license: "MIT"
+dependencies:
+  idf: ">=6.1,<6.2"
