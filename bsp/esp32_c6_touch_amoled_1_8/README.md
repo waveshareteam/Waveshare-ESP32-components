@@ -118,7 +118,7 @@ esp_io_expander_tca9554: "^2"
 idf: ">=5.5"
 ~~~
 
-The target is esp32c6. Repository CI is pinned to ESP-IDF v5.5.5 and v6.0.2.
+The target is esp32c6. See the [repository CI matrix](../../.github/scripts/component_self_check.py) for the ESP-IDF versions used to build this BSP.
 
 ## Versioning
 

@@ -25,4 +25,4 @@ tags:
 targets:
 - esp32c6
 url: https://www.waveshare.com/esp32-c6-touch-amoled-1.8.htm
-version: 1.0.0
+version: 1.0.1
