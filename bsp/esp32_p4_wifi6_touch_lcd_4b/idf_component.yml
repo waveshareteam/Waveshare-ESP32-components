@@ -5,10 +5,9 @@ dependencies:
   esp_lcd_touch_gt911: ^1
   espressif/esp_lvgl_adapter:
     public: true
-    version: "~0.6"
-  idf: '>=5.5'
-  # esp_lvgl_adapter 0.6 uses deprecated PPA headers on LVGL 9.6; revisit with adapter >=0.7.2.
-  lvgl/lvgl: '>=8,<9.6'
+    version: ">=0.8.0"
+  idf: '>=5.5.5'
+  lvgl/lvgl: '>=8,<10'
   usb:
     version: "^1.0.0"
     public: true

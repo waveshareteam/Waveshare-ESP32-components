@@ -247,8 +247,8 @@ def check_lcd5_hx8394_contract(upload_dirs):
         errors.append(str(exc))
     if bsp_manifest.get("targets") != ["esp32p4"]:
         errors.append(f"{LCD5_BSP_DIR}/idf_component.yml: expected esp32p4 target")
-    if dependencies.get("idf") != ">=5.4":
-        errors.append(f"{LCD5_BSP_DIR}/idf_component.yml: expected idf >=5.4")
+    if dependencies.get("idf") != ">=5.5.5":
+        errors.append(f"{LCD5_BSP_DIR}/idf_component.yml: expected idf >=5.5.5")
     codec_dep = dependencies.get("esp_codec_dev")
     codec_version = codec_dep.get("version") if isinstance(codec_dep, dict) else codec_dep
     if codec_version != "~1.5":
