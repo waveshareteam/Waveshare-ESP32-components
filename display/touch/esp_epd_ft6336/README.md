@@ -55,10 +55,10 @@ Keep the handle open to read subsequent frames. On a successful read, `count` gi
 
 ## Test application
 
-Open [examples/basic](examples/basic) and set the pins and panel size under **FT6336 example** in `menuconfig`. The ESP32-S3 board preset selects the 1.54 V2 touch wiring. The example reports contact IDs, coordinates and releases on the serial console. The repository's [test_apps](test_apps) entry builds the same source and enables the V2 preset by default.
+The [test application](test_apps) reports contact IDs, coordinates and releases on the serial console. It defaults to the 1.54 V2 touch wiring on ESP32-S3. Set custom pins and panel dimensions under **FT6336 example** in `menuconfig`.
 
 ```sh
-cd examples/basic
+cd test_apps
 idf.py set-target esp32s3
 idf.py menuconfig
 idf.py build

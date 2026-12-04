@@ -68,10 +68,10 @@ Complete a normal full refresh or clear before calling `epaper_1in54_display_fas
 
 ## Test application
 
-Open [examples/basic](examples/basic) to run the display demo. Set the pins or enable the board preset under **1.54-inch e-paper wiring** in `menuconfig`. The V2 board preset enables vertical correction by default. Enable **Demonstrate and time full, fast and partial refresh** to run the timed sequence. The repository's [test_apps](test_apps) entry builds the same example with the timed sequence enabled.
+Build the display test from [test_apps](test_apps). Set the pins or enable the board preset under **1.54-inch e-paper wiring** in `menuconfig`. The V2 board preset enables vertical correction by default. The test's default configuration enables **Demonstrate and time full, fast and partial refresh**.
 
 ```sh
-cd examples/basic
+cd test_apps
 idf.py set-target esp32s3
 idf.py menuconfig
 idf.py build

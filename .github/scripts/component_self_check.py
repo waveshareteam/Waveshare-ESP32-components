@@ -144,9 +144,9 @@ def parse_upload_dirs():
     return {item.strip() for item in "\n".join(directories).split(";") if item.strip()}
 
 
-def is_project_manifest(path):
+def is_test_manifest(path):
     parts = set(path.parts)
-    return not parts.isdisjoint({"test_app", "test_apps", "examples"})
+    return "test_app" in parts or "test_apps" in parts
 
 
 def discover_component_dirs():
@@ -156,7 +156,7 @@ def discover_component_dirs():
         if not root_path.exists():
             continue
         for manifest in root_path.rglob("idf_component.yml"):
-            if is_project_manifest(manifest.relative_to(REPO)):
+            if is_test_manifest(manifest.relative_to(REPO)):
                 continue
             component_dirs.add(manifest.parent.relative_to(REPO).as_posix())
     return component_dirs

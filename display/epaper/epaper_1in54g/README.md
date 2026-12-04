@@ -65,9 +65,9 @@ Serialize calls on the handle. Full refresh takes about 20 seconds, and the conf
 
 ## Test application
 
-[examples/basic](examples/basic) clears the panel, draws four quadrants with a white L in the black quadrant, then puts the panel to sleep. [test_apps](test_apps) builds the same source in the repository CI. Set custom wiring under **1.54-inch four-color e-paper wiring**. To build for the ESP32-S3-ePaper-1.54G with its on-board screen and USB Serial/JTAG logging, use a fresh sdkconfig with the board preset.
+The [test application](test_apps) clears the panel, draws four quadrants with a white L in the black quadrant, then puts the panel to sleep. Set custom wiring under **1.54-inch four-color e-paper wiring**. To build for the ESP32-S3-ePaper-1.54G with its on-board screen and USB Serial/JTAG logging, use a fresh sdkconfig with the board preset.
 
 ```sh
-cd examples/basic
+cd test_apps
 idf.py -D IDF_TARGET=esp32s3 -D SDKCONFIG_DEFAULTS=sdkconfig.board build
 ```
