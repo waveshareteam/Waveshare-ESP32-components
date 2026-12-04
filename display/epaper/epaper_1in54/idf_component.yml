@@ -1,0 +1,12 @@
+version: "0.2.1"
+description: "Waveshare SSD1681 200x200 e-paper driver with fast and partial refresh"
+url: "https://www.waveshare.net/wiki/1.54inch_e-Paper_Module"
+license: "MIT"
+dependencies:
+  idf:
+    version: ">=5.5,<6.2"
+    matches:
+      - if: "target == esp32h4"
+        version: ">=6.1,<6.2"
+      - if: "target != esp32h4"
+        version: ">=5.5,<6.2"
