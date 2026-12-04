@@ -7,7 +7,8 @@ dependencies:
     public: true
     version: "~0.6"
   idf: '>=5.5'
-  lvgl/lvgl: '>=8,<10'
+  # esp_lvgl_adapter 0.6 uses deprecated PPA headers on LVGL 9.6; revisit with adapter >=0.7.2.
+  lvgl/lvgl: '>=8,<9.6'
   usb:
     version: "^1.0.0"
     public: true
@@ -21,4 +22,4 @@ tags:
 targets:
 - esp32p4
 url: https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-3.4c.htm
-version: 3.0.1
+version: 3.0.2
