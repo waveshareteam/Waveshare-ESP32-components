@@ -1,0 +1,3 @@
+dependencies:
+  waveshare/epaper_1in54:
+    version: "0.2.1"

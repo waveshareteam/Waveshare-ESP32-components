@@ -1,0 +1,6 @@
+version: "0.1.0"
+description: "Waveshare 1.54-inch JD79660AA four-color e-paper SPI driver"
+url: "https://www.waveshare.com/wiki/1.54inch_e-Paper_Module_(G)_Manual"
+license: "MIT"
+dependencies:
+  idf: ">=5.5,<6.2"

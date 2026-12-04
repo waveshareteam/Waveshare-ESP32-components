@@ -1,0 +1,53 @@
+menu "1.54-inch e-paper wiring"
+
+config EPAPER_1IN54_EXAMPLE_BOARD
+    bool "Use Waveshare ESP32-S3-ePaper-1.54 onboard display"
+    depends on IDF_TARGET_ESP32S3
+    default n
+
+config EPAPER_1IN54_EXAMPLE_MIRROR_Y
+    bool "Flip the display vertically"
+    default y if EPAPER_1IN54_EXAMPLE_BOARD
+    default n
+
+config EPAPER_1IN54_EXAMPLE_SCLK
+    int "SCLK GPIO" if !EPAPER_1IN54_EXAMPLE_BOARD
+    default 12 if EPAPER_1IN54_EXAMPLE_BOARD
+    default 18 if IDF_TARGET_ESP32
+    default 4
+
+config EPAPER_1IN54_EXAMPLE_MOSI
+    int "MOSI GPIO" if !EPAPER_1IN54_EXAMPLE_BOARD
+    default 13 if EPAPER_1IN54_EXAMPLE_BOARD
+    default 23 if IDF_TARGET_ESP32
+    default 5
+
+config EPAPER_1IN54_EXAMPLE_CS
+    int "CS GPIO" if !EPAPER_1IN54_EXAMPLE_BOARD
+    default 11 if EPAPER_1IN54_EXAMPLE_BOARD
+    default 5 if IDF_TARGET_ESP32
+    default 6
+
+config EPAPER_1IN54_EXAMPLE_DC
+    int "D/C GPIO" if !EPAPER_1IN54_EXAMPLE_BOARD
+    default 10 if EPAPER_1IN54_EXAMPLE_BOARD
+    default 17 if IDF_TARGET_ESP32
+    default 7
+
+config EPAPER_1IN54_EXAMPLE_RESET
+    int "RESET GPIO" if !EPAPER_1IN54_EXAMPLE_BOARD
+    default 9 if EPAPER_1IN54_EXAMPLE_BOARD
+    default 16 if IDF_TARGET_ESP32
+    default 2
+
+config EPAPER_1IN54_EXAMPLE_BUSY
+    int "BUSY GPIO" if !EPAPER_1IN54_EXAMPLE_BOARD
+    default 8 if EPAPER_1IN54_EXAMPLE_BOARD
+    default 4 if IDF_TARGET_ESP32
+    default 3
+
+config EPAPER_1IN54_EXAMPLE_REFRESH_MODES
+    bool "Demonstrate and time full, fast and partial refresh"
+    default n
+
+endmenu

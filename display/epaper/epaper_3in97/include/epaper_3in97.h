@@ -48,6 +48,19 @@ esp_err_t epaper_3in97_init(epaper_3in97_handle_t panel);
  */
 esp_err_t epaper_3in97_display(epaper_3in97_handle_t panel, const uint8_t *frame, size_t size);
 
+/** Perform a blocking fast full-screen refresh using the same frame format as display. */
+esp_err_t epaper_3in97_display_fast(epaper_3in97_handle_t panel, const uint8_t *frame, size_t size);
+
+/**
+ * Refresh a rectangle in SSD1677 RAM coordinates with X and Y increasing, as in
+ * the Waveshare partial-refresh example. X and width must be multiples of 8.
+ * Pass exactly (width / 8) * height packed bytes, with bit 7 first and 1 for white.
+ * Complete a full refresh, fast refresh or clear after init before calling this.
+ * Full refresh and clear can also be used to reduce ghosting after repeated partial updates.
+ */
+esp_err_t epaper_3in97_display_partial(epaper_3in97_handle_t panel, uint16_t x, uint16_t y,
+                                      uint16_t width, uint16_t height, const uint8_t *pixels, size_t size);
+
 /** Perform a blocking monochrome full refresh to white (true) or black (false). */
 esp_err_t epaper_3in97_clear(epaper_3in97_handle_t panel, bool white);
 
