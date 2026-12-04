@@ -1,12 +1,12 @@
 # ESP E-Paper Touch FT6336 Controller
 
-[![Component Registry](https://components.espressif.com/components/waveshare/esp_epd_ft6336/badge.svg)](https://components.espressif.com/components/waveshare/esp_epd_ft6336)
+[![Component Registry](https://components.espressif.com/components/waveshare/esp_epd_touch_ft6336/badge.svg)](https://components.espressif.com/components/waveshare/esp_epd_touch_ft6336)
 
 This ESP-IDF driver reads up to two FT6336 touch contacts and their IDs in one I²C transaction. The application owns the I²C bus, panel power and reset. Poll from a task, or use the optional GPIO interrupt to wake the task.
 
 | Touch controller | Communication interface | Component name | Link to datasheet |
 | --- | --- | --- | --- |
-| FT6336 | I²C | `esp_epd_ft6336` | [FocalTech FT6336U datasheet](https://files.waveshare.com/wiki/common/FT6336U_Datasheet.pdf) |
+| FT6336 | I²C | `esp_epd_touch_ft6336` | [FocalTech FT6336U datasheet](https://files.waveshare.com/wiki/common/FT6336U_Datasheet.pdf) |
 
 The manifest requires ESP-IDF 6.1.x on ESP32-H4 and accepts `>=5.5,<6.2` for other supported targets. Builds were verified on the 5.5 and 6.1 lines. The H4 preview in ESP-IDF v5.5.6 lacks a hardware I²C master.
 
@@ -15,7 +15,7 @@ The manifest requires ESP-IDF 6.1.x on ESP32-H4 and accepts `>=5.5,<6.2` for oth
 Once version 0.1.0 is available in the ESP Component Registry, run the following command from your ESP-IDF project.
 
 ```sh
-idf.py add-dependency "waveshare/esp_epd_ft6336==0.1.0"
+idf.py add-dependency "waveshare/esp_epd_touch_ft6336==0.1.0"
 ```
 
 In a local checkout, add the component directory to `EXTRA_COMPONENT_DIRS` before including ESP-IDF's `project.cmake`.
