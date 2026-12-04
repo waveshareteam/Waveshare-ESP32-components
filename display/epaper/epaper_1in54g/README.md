@@ -1,29 +1,73 @@
-# epaper_1in54g
+# Waveshare 1.54-inch e-Paper (G)
 
-ESP-IDF driver for the Waveshare 1.54-inch (G) 200 × 200 e-paper panel with the JD79660AA controller. It supports blocking full refresh, solid-color clear and panel deep sleep over 4-wire SPI.
+[![Component Registry](https://components.espressif.com/components/waveshare/epaper_1in54g/badge.svg)](https://components.espressif.com/components/waveshare/epaper_1in54g)
 
-The driver is validated on ESP-IDF 5.5.x and 6.1.x on ESP32-family chips with a general-purpose SPI host and DMA. The component manifest allows ESP-IDF versions >=5.5 and <6.2. The ESP32-H4 preview target in 5.5.6 lacks this SDK driver. Use the 6.1 line for ESP32-H4.
+This ESP-IDF driver supports blocking full refresh, solid-color clear, and deep sleep for the Waveshare 1.54-inch (G) black, white, yellow, and red panel.
 
-## Install
+| Display controller | Communication interface | Resolution | Component name | Link to datasheet |
+| --- | --- | --- | --- | --- |
+| JD79660AA | 4-wire SPI | 200 × 200 | `epaper_1in54g` | [Panel datasheet](https://files.waveshare.com/wiki/ESP32-S3-ePaper-1.54G/1.54inch_e-Paper_G.pdf) |
 
-Add the local directory to your project's `EXTRA_COMPONENT_DIRS` before loading `project.cmake`. For Registry installations, run `idf.py add-dependency "waveshare/epaper_1in54g==0.1.0"` once that version is published.
+The manifest accepts ESP-IDF `>=5.5,<6.2`. Builds were verified on the 5.5 and 6.1 lines. Use ESP-IDF 6.1.x for ESP32-H4. The H4 preview in ESP-IDF v5.5.6 lacks a general-purpose SPI master.
 
-## Wiring and API
+## Add to project
 
-The caller supplies panel power and initializes the SPI bus in master mode with MOSI and SCLK, DMA enabled and `max_transfer_sz` of at least `EPAPER_1IN54G_TRANSFER_BYTES`. The panel leaves MISO unused, so a dedicated bus can set it to `-1`. Supply unique CS, D/C, RESET and BUSY GPIOs. The driver adds its own mode 0 SPI device at up to 4 MHz. BUSY is active low. Use the panel's prescribed driver circuit or an adapter for a bare FPC panel. [Panel datasheet](https://files.waveshare.com/wiki/ESP32-S3-ePaper-1.54G/1.54inch_e-Paper_G.pdf)
+Once version 0.1.0 is available in the ESP Component Registry, run the following command from your ESP-IDF project.
 
-1. Create the handle with `epaper_1in54g_new()` and call `epaper_1in54g_init()` after panel power stabilizes.
-2. Call `epaper_1in54g_refresh(panel, frame, EPAPER_1IN54G_FRAME_BYTES)` or `epaper_1in54g_clear(panel, color)`. The frame is 10,000 bytes in controller scan order, with 50 bytes per row. Each byte packs four 2-bit pixels from MSB to LSB. Black, white, yellow and red are codes 0, 1, 2 and 3. For example, `0x1b` writes those four colors in that order.
-3. Call `epaper_1in54g_sleep()` after the last refresh. Use `epaper_1in54g_init()` to wake the panel or recover following an SPI error or BUSY timeout. Call `epaper_1in54g_del()` to release the device and its control GPIOs. The caller manages the bus and the power rail.
+```sh
+idf.py add-dependency "waveshare/epaper_1in54g==0.1.0"
+```
 
-Serialize calls on each handle. A standard refresh takes about 20 seconds. Each BUSY wait defaults to 35 seconds and can be configured.
+In a local checkout, add the component directory to `EXTRA_COMPONENT_DIRS` before including ESP-IDF's `project.cmake`.
 
-## Basic example
+## Hardware connections
 
-Open `examples/basic`, select the chip with `idf.py set-target`, and configure GPIOs under **1.54-inch four-color e-paper wiring**. The example clears the screen to white, draws a four-color pattern with a white L in the black quadrant, then sleeps the panel.
+The application supplies panel power and initializes the SPI bus. Use the drive circuit specified in the datasheet or a compatible adapter for a bare FPC panel. Connect the grounds. The ESP32-S3-ePaper-1.54G board uses the following wiring.
 
-To use the ESP32-S3-ePaper-1.54G board, build with a fresh sdkconfig and pass `-D SDKCONFIG_DEFAULTS=sdkconfig.board`. The board preset uses GPIO6 for active-low panel power, and GPIO12/13/11/10/9/8 for SCLK/MOSI/CS/D/C/RESET/BUSY. Logs use USB Serial/JTAG. [Waveshare board documentation](https://docs.waveshare.com/ESP32-S3-ePaper-1.54G) · [Waveshare GPIO setup](https://github.com/waveshareteam/ESP32-S3-ePaper-1.54G/blob/main/Example/Arduino_3.2.0/examples/08_E_paper_test/DEV_Config.cpp)
+| Signal | Host pin | Function |
+| --- | --- | --- |
+| SCLK | GPIO12 | SPI clock |
+| SDI | GPIO13 | SPI MOSI |
+| CS | GPIO11 | Active-low chip select |
+| D/C | GPIO10 | Low for command, high for data |
+| RESET | GPIO9 | Active-low reset |
+| BUSY | GPIO8 | Low while the controller is busy |
+| EPD power enable | GPIO6 | Low enables the board's panel supply |
 
-## References
+[Waveshare board documentation](https://docs.waveshare.com/ESP32-S3-ePaper-1.54G) · [Waveshare GPIO setup](https://github.com/waveshareteam/ESP32-S3-ePaper-1.54G/blob/main/Example/Arduino_3.2.0/examples/08_E_paper_test/DEV_Config.cpp)
 
-The initialization sequence is based on the panel datasheet and Waveshare's full-refresh example. [Waveshare example](https://github.com/waveshareteam/ESP32-S3-ePaper-1.54G/blob/main/Example/Arduino_3.2.0/examples/08_E_paper_test/EPD_1in54g.cpp)
+## Initialization code
+
+Initialize the SPI host with DMA and a transfer size of at least `EPAPER_1IN54G_TRANSFER_BYTES` (1,000 bytes). The driver attaches a mode 0 device at up to 4 MHz. A dedicated bus can set MISO to `-1`. Enable panel power before initializing the controller.
+
+```c
+#include "epaper_1in54g.h"
+
+const epaper_1in54g_config_t config = {
+    .spi_host = SPI2_HOST,
+    .cs_gpio = GPIO_NUM_11,
+    .dc_gpio = GPIO_NUM_10,
+    .reset_gpio = GPIO_NUM_9,
+    .busy_gpio = GPIO_NUM_8,
+};
+
+epaper_1in54g_handle_t panel;
+ESP_ERROR_CHECK(epaper_1in54g_new(&config, &panel));
+ESP_ERROR_CHECK(epaper_1in54g_init(panel));
+ESP_ERROR_CHECK(epaper_1in54g_clear(panel, EPAPER_1IN54G_WHITE));
+ESP_ERROR_CHECK(epaper_1in54g_sleep(panel));
+ESP_ERROR_CHECK(epaper_1in54g_del(panel));
+```
+
+Pass a 10,000-byte frame to `epaper_1in54g_refresh()`. Each row contains 50 bytes. Each byte packs four 2-bit pixels from most significant to least significant. Black, white, yellow and red are codes 0, 1, 2 and 3. For example, `0x1b` writes those four colors in that order.
+
+Serialize calls on the handle. Full refresh takes about 20 seconds, and the configurable BUSY timeout defaults to 35 seconds per wait. Call `epaper_1in54g_init()` to wake the panel or recover after a transfer failure. [Waveshare full-refresh example](https://github.com/waveshareteam/ESP32-S3-ePaper-1.54G/blob/main/Example/Arduino_3.2.0/examples/08_E_paper_test/EPD_1in54g.cpp)
+
+## Test application
+
+[examples/basic](examples/basic) clears the panel, draws four quadrants with a white L in the black quadrant, then puts the panel to sleep. [test_apps](test_apps) builds the same source in the repository CI. Set custom wiring under **1.54-inch four-color e-paper wiring**. To build for the ESP32-S3-ePaper-1.54G with its on-board screen and USB Serial/JTAG logging, use a fresh sdkconfig with the board preset.
+
+```sh
+cd examples/basic
+idf.py -D IDF_TARGET=esp32s3 -D SDKCONFIG_DEFAULTS=sdkconfig.board build
+```

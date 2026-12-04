@@ -4,9 +4,9 @@
 
 This driver supports monochrome full refresh, fast full-screen refresh, rectangular partial refresh, clearing, BUSY timeouts, and deep sleep. It requires ESP-IDF `>=5.5.6,<6.2`.
 
-| Display controller | Communication interface | Resolution | Datasheet |
-| --- | --- | --- | --- |
-| SSD1677 | 4-wire SPI | 800 × 480 | [Panel datasheet](https://files.waveshare.com/wiki/3.97inch_e-Paper_HAT%2B/3.97inch_e-Paper.pdf) |
+| Display controller | Communication interface | Resolution | Component name | Link to datasheet |
+| --- | --- | --- | --- | --- |
+| SSD1677 | 4-wire SPI | 800 × 480 | `epaper_3in97` | [Panel datasheet](https://files.waveshare.com/wiki/3.97inch_e-Paper_HAT%2B/3.97inch_e-Paper.pdf) |
 
 ## Add to project
 
