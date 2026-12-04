@@ -1,0 +1,6 @@
+version: "0.1.0"
+description: "FT6336 I2C capacitive touch driver for e-paper panels"
+url: "https://docs.waveshare.net/ESP32-S3-ePaper-1.54/ESP-IDF/#13_ft6336_test"
+license: "MIT"
+dependencies:
+  idf: ">=5.5,<6.2"

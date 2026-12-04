@@ -1,0 +1,2 @@
+dependencies:
+  waveshare/esp_epd_ft6336: "0.1.0"
