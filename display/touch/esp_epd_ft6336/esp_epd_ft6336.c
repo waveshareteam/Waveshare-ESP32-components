@@ -15,6 +15,7 @@ enum {
     FT6336_NIBBLE_MASK = 0x0f,
     FT6336_EVENT_TOUCH_DOWN = 0,
     FT6336_EVENT_CONTACT = 2,
+    FT6336_INVALID_TOUCH_ID = 0x0f,
     FT6336_MAX_DIMENSION = 4096,
     FT6336_MAX_CLOCK_HZ = 400000,
 };
@@ -89,10 +90,13 @@ esp_err_t esp_epd_ft6336_read(esp_epd_ft6336_handle_t touch, esp_epd_ft6336_poin
     }
 
     const esp_epd_ft6336_config_t *config = &touch->config;
-    for (uint8_t i = 0; i < reported; ++i) {
+    /* A lift-up record can precede an active contact in the same frame. */
+    for (uint8_t i = 0; i < ESP_EPD_FT6336_MAX_POINTS && *count < reported; ++i) {
         const uint8_t *point = &frame[1 + i * FT6336_POINT_STRIDE];
         const uint8_t event = point[0] >> 6;
-        if (event != FT6336_EVENT_TOUCH_DOWN && event != FT6336_EVENT_CONTACT) {
+        const uint8_t id = point[2] >> 4;
+        if (id == FT6336_INVALID_TOUCH_ID ||
+                (event != FT6336_EVENT_TOUCH_DOWN && event != FT6336_EVENT_CONTACT)) {
             continue;
         }
         const uint16_t x = ((point[0] & FT6336_NIBBLE_MASK) << 8) | point[1];
@@ -100,7 +104,7 @@ esp_err_t esp_epd_ft6336_read(esp_epd_ft6336_handle_t touch, esp_epd_ft6336_poin
         points[*count] = (esp_epd_ft6336_point_t) {
             .x = transform_axis(config->swap_xy ? y : x, config->width, config->mirror_x),
             .y = transform_axis(config->swap_xy ? x : y, config->height, config->mirror_y),
-            .id = point[2] >> 4,
+            .id = id,
         };
         ++*count;
     }
