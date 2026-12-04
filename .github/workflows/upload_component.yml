@@ -75,6 +75,7 @@ jobs:
             bsp/esp32_s3_lr1121_oled_1_54;
             display/oled/esp_oled_ssd1309;
             bsp/esp32_c5_lcd_1_47;
+            display/epaper/epaper_3in97;
             
           namespace: "waveshare"
           api_token: ${{ secrets.IDF_COMPONENT_API_TOKEN }}
