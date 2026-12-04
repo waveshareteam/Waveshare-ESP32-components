@@ -2,7 +2,6 @@
 
 from collections import Counter
 import re
-import subprocess
 
 from codex_review_source import get_json, get_pages
 
@@ -71,28 +70,26 @@ def checks_at(repo, sha):
 def scope_lines(repo: str, number: int, sha: str) -> tuple[list[str], str]:
     pr = get_json(f"repos/{repo}/pulls/{number}")
     diff, components = file_scope(repo, number, pr, sha)
-    check_sha = sha
     checks = checks_at(repo, sha)
+    checks_link = f"[提交检查 / Commit checks](https://github.com/{repo}/commit/{sha}/checks)"
     merge = pr.get("merge_commit_sha")
-    if not checks and merge and sha == pr["head"]["sha"]:
-        # The PR's transient merge ref can change between API requests. Check its parents.
-        try:
-            parents = get_json(f"repos/{repo}/commits/{merge}")["parents"]
-        except subprocess.CalledProcessError:
-            parents = []
+    # Only an open PR exposes a test merge here. After merge this SHA can carry master push checks.
+    if merge and sha == pr["head"]["sha"] and pr["state"] == "open":
+        parents = get_json(f"repos/{repo}/commits/{merge}")["parents"]
         if len(parents) == 2 and parents[1]["sha"] == sha:
-            check_sha = merge
-            checks = checks_at(repo, merge)
-    checks_url = f"https://github.com/{repo}/commit/{check_sha}/checks"
-    label = "合并提交检查 / Merge-commit checks" if check_sha != sha else "提交检查 / Commit checks"
+            merge_checks = checks_at(repo, merge)
+            if merge_checks:
+                merge_link = f"[合并提交检查 / Merge-commit checks](https://github.com/{repo}/commit/{merge}/checks)"
+                checks_link = f"{checks_link} · {merge_link}" if checks else merge_link
+                checks = list({run["id"]: run for run in [*checks, *merge_checks]}.values())
     if not checks:
-        return [diff, f"- [{label}]({checks_url}) · 未找到检查记录 / No check runs reported."], "unknown"
+        return [diff, f"- {checks_link} · 未找到检查记录 / No check runs reported."], "unknown"
 
     counts = Counter("pending" if check["status"] != "completed" else check["conclusion"] for check in checks)
     failed = sum(counts[key] for key in UNSUCCESSFUL)
     pending, passed = counts["pending"], counts["success"]
     other = len(checks) - failed - pending - passed
-    line = (f"- [{label}]({checks_url}) · 通过 / passed {passed} · "
+    line = (f"- {checks_link} · 通过 / passed {passed} · "
             f"失败或中止 / unsuccessful {failed} · 等待中 / pending {pending}")
     if other:
         line += f" · 跳过或其他 / skipped or other {other}"
