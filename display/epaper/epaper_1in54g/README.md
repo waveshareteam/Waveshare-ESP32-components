@@ -8,7 +8,7 @@ This ESP-IDF driver supports blocking full refresh, solid-color clear, and deep 
 | --- | --- | --- | --- | --- |
 | JD79660AA | 4-wire SPI | 200 × 200 | `epaper_1in54g` | [Panel datasheet](https://files.waveshare.com/wiki/ESP32-S3-ePaper-1.54G/1.54inch_e-Paper_G.pdf) |
 
-The manifest accepts ESP-IDF `>=5.5,<6.2`. Builds were verified on the 5.5 and 6.1 lines. Use ESP-IDF 6.1.x for ESP32-H4. The H4 preview in ESP-IDF v5.5.6 lacks a general-purpose SPI master.
+The manifest requires ESP-IDF 6.1.x on ESP32-H4 and accepts `>=5.5,<6.2` for other supported targets. Builds were verified on the 5.5 and 6.1 lines. The H4 preview in ESP-IDF v5.5.6 lacks a general-purpose SPI master.
 
 ## Add to project
 

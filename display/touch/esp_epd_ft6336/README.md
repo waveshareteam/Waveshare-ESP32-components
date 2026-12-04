@@ -8,7 +8,7 @@ This ESP-IDF driver reads up to two FT6336 touch contacts and their IDs in one I
 | --- | --- | --- | --- |
 | FT6336 | I²C | `esp_epd_ft6336` | [FocalTech FT6336U datasheet](https://files.waveshare.com/wiki/common/FT6336U_Datasheet.pdf) |
 
-The manifest accepts ESP-IDF `>=5.5,<6.2`. Builds were verified on the 5.5 and 6.1 lines. Use ESP-IDF 6.1.x for ESP32-H4. The H4 preview in ESP-IDF v5.5.6 lacks a hardware I²C master.
+The manifest requires ESP-IDF 6.1.x on ESP32-H4 and accepts `>=5.5,<6.2` for other supported targets. Builds were verified on the 5.5 and 6.1 lines. The H4 preview in ESP-IDF v5.5.6 lacks a hardware I²C master.
 
 ## Add to project
 
