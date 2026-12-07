@@ -591,7 +591,7 @@ def write_outputs(components):
         return
     matrix = []
     for component in components:
-        idf_versions = ("v5.5.6", IDF_V6) if component == EPAPER_3IN97_DIR else ("v5.5.5", IDF_V6)
+        idf_versions = (IDF_V6,) if component == EPAPER_3IN97_DIR else ("v5.5.5", IDF_V6)
         matrix.extend({"component": component, "idf_version": version} for version in idf_versions)
     with open(output_path, "a", encoding="utf-8") as output:
         output.write(f"matrix={json.dumps(matrix)}\n")

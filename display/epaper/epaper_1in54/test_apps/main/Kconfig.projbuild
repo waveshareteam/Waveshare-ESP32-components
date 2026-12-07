@@ -48,6 +48,6 @@ config EPAPER_1IN54_EXAMPLE_BUSY
 
 config EPAPER_1IN54_EXAMPLE_REFRESH_MODES
     bool "Demonstrate and time full, fast and partial refresh"
-    default n
+    default y
 
 endmenu

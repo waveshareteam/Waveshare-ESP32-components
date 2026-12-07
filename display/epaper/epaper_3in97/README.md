@@ -2,7 +2,7 @@
 
 [![Component Registry](https://components.espressif.com/components/waveshare/epaper_3in97/badge.svg)](https://components.espressif.com/components/waveshare/epaper_3in97)
 
-This driver supports monochrome full refresh, fast full-screen refresh, rectangular partial refresh, clearing, BUSY timeouts, and deep sleep. It requires ESP-IDF `>=5.5.6,<6.2`.
+This driver supports monochrome full refresh, fast full-screen refresh, rectangular partial refresh, clearing, BUSY timeouts, and deep sleep. It requires ESP-IDF `>=5.5.6,<6.2`. ESP32-H4 requires ESP-IDF 6.1.x for general-purpose SPI support.
 
 | Display controller | Communication interface | Resolution | Component name | Link to datasheet |
 | --- | --- | --- | --- | --- |
