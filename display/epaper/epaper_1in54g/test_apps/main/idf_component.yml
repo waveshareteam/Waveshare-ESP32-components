@@ -1,0 +1,4 @@
+dependencies:
+  waveshare/epaper_1in54g:
+    version: "0.1.0"
+    override_path: "../.."

@@ -1,4 +1,4 @@
-version: "0.1.0"
+version: "0.2.0"
 license: MIT
 description: "SPI driver for the Waveshare 3.97-inch SSD1677 monochrome e-paper display"
 url: "https://github.com/waveshareteam/Waveshare-ESP32-components/tree/master/display/epaper/epaper_3in97"
@@ -8,4 +8,9 @@ repository_info:
   path: "display/epaper/epaper_3in97"
 dependencies:
   idf:
-    version: ">=6.1,<6.2"
+    version: ">=5.5.6,<6.2"
+    matches:
+      - if: "target == esp32h4"
+        version: ">=6.1,<6.2"
+      - if: "target != esp32h4"
+        version: ">=5.5.6,<6.2"

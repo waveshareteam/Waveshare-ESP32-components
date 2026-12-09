@@ -22,10 +22,11 @@ enum {
     CMD_DATA_ENTRY = 0x11,
     CMD_RESET = 0x12,
     CMD_TEMPERATURE_SOURCE = 0x18,
+    CMD_TEMPERATURE_WRITE = 0x1a,
     CMD_MASTER_ACTIVATE = 0x20,
     CMD_UPDATE_CONTROL = 0x22,
     CMD_WRITE_BW_RAM = 0x24,
-    CMD_WRITE_RED_RAM = 0x26,
+    CMD_WRITE_REFERENCE_RAM = 0x26,
     CMD_BORDER_WAVEFORM = 0x3c,
     CMD_X_WINDOW = 0x44,
     CMD_Y_WINDOW = 0x45,
@@ -33,14 +34,19 @@ enum {
     CMD_Y_ADDRESS = 0x4f,
 };
 
-_Static_assert(EPAPER_3IN97_FRAME_BYTES % EPAPER_3IN97_TRANSFER_BYTES == 0,
-               "The transfer size must divide a frame.");
+enum {
+    UPDATE_FULL = 0xf7,
+    UPDATE_FAST = 0xd7,
+    UPDATE_PARTIAL = 0xff,
+};
 
 struct epaper_3in97 {
     epaper_3in97_config_t config;
     spi_device_handle_t spi;
     uint8_t *transfer;
+    uint8_t update_mode;
     bool ready;
+    bool has_reference;
 };
 
 static void delay_ms(uint32_t milliseconds)
@@ -90,14 +96,15 @@ static esp_err_t activate(epaper_3in97_handle_t panel, uint8_t command_byte)
     return wait_idle(panel);
 }
 
-static esp_err_t set_cursor(epaper_3in97_handle_t panel)
+static esp_err_t set_cursor(epaper_3in97_handle_t panel, uint16_t x, uint16_t y)
 {
-    static const uint8_t origin[] = { 0, 0 };
-    TRY(command(panel, CMD_X_ADDRESS, origin, sizeof(origin)));
-    return command(panel, CMD_Y_ADDRESS, origin, sizeof(origin));
+    const uint8_t x_address[] = { x & 0xff, x >> 8 };
+    const uint8_t y_address[] = { y & 0xff, y >> 8 };
+    TRY(command(panel, CMD_X_ADDRESS, x_address, sizeof(x_address)));
+    return command(panel, CMD_Y_ADDRESS, y_address, sizeof(y_address));
 }
 
-static esp_err_t configure_panel(epaper_3in97_handle_t panel)
+static esp_err_t reset_panel(epaper_3in97_handle_t panel)
 {
     TRY(gpio_set_level(panel->config.reset_gpio, 1));
     delay_ms(20);
@@ -105,7 +112,12 @@ static esp_err_t configure_panel(epaper_3in97_handle_t panel)
     esp_rom_delay_us(2000);
     TRY(gpio_set_level(panel->config.reset_gpio, 1));
     delay_ms(20);
-    TRY(wait_idle(panel));
+    return wait_idle(panel);
+}
+
+static esp_err_t configure_panel(epaper_3in97_handle_t panel)
+{
+    TRY(reset_panel(panel));
     TRY(activate(panel, CMD_RESET));
 
     /* Register values follow Waveshare's 3.97-inch full-refresh sequence. */
@@ -127,29 +139,37 @@ static esp_err_t configure_panel(epaper_3in97_handle_t panel)
     TRY(command(panel, CMD_DATA_ENTRY, &x_increment_y_decrement, 1));
     TRY(command(panel, CMD_X_WINDOW, x_range, sizeof(x_range)));
     TRY(command(panel, CMD_Y_WINDOW, y_range, sizeof(y_range)));
-    return set_cursor(panel);
+    return set_cursor(panel, 0, 0);
 }
 
 static esp_err_t write_plane(epaper_3in97_handle_t panel, uint8_t opcode,
-                             const uint8_t *frame, uint8_t fill)
+                            const uint8_t *frame, size_t size, uint8_t fill)
 {
-    TRY(set_cursor(panel));
     TRY(command(panel, opcode, NULL, 0));
     if (!frame) {
         memset(panel->transfer, fill, EPAPER_3IN97_TRANSFER_BYTES);
     }
 
-    for (size_t offset = 0; offset < EPAPER_3IN97_FRAME_BYTES;
-         offset += EPAPER_3IN97_TRANSFER_BYTES) {
+    for (size_t offset = 0; offset < size; offset += EPAPER_3IN97_TRANSFER_BYTES) {
+        const size_t remaining = size - offset;
+        const size_t length = remaining < EPAPER_3IN97_TRANSFER_BYTES
+                            ? remaining : EPAPER_3IN97_TRANSFER_BYTES;
         if (frame) {
-            memcpy(panel->transfer, frame + offset, EPAPER_3IN97_TRANSFER_BYTES);
+            memcpy(panel->transfer, frame + offset, length);
         }
-        TRY(write_bytes(panel, true, panel->transfer, EPAPER_3IN97_TRANSFER_BYTES));
+        TRY(write_bytes(panel, true, panel->transfer, length));
     }
     return ESP_OK;
 }
 
-static esp_err_t refresh(epaper_3in97_handle_t panel, const uint8_t *frame, uint8_t fill)
+static esp_err_t run_update(epaper_3in97_handle_t panel, uint8_t update_mode)
+{
+    TRY(command(panel, CMD_UPDATE_CONTROL, &update_mode, 1));
+    return activate(panel, CMD_MASTER_ACTIVATE);
+}
+
+static esp_err_t refresh_full(epaper_3in97_handle_t panel, const uint8_t *frame,
+                              uint8_t fill, uint8_t update_mode)
 {
     if (!panel) {
         return ESP_ERR_INVALID_ARG;
@@ -159,15 +179,42 @@ static esp_err_t refresh(epaper_3in97_handle_t panel, const uint8_t *frame, uint
     }
     panel->ready = false;
     TRY(wait_idle(panel));
-    TRY(write_plane(panel, CMD_WRITE_BW_RAM, frame, fill));
-    if (!frame) {
-        TRY(write_plane(panel, CMD_WRITE_RED_RAM, NULL, fill));
+    if (panel->update_mode != update_mode) {
+        TRY(configure_panel(panel));
+        if (update_mode == UPDATE_FAST) {
+            const uint8_t fast_otp_temperature = 0x6a;
+            TRY(command(panel, CMD_TEMPERATURE_WRITE, &fast_otp_temperature, 1));
+        }
     }
-    const uint8_t full_otp_update = 0xf7;
-    TRY(command(panel, CMD_UPDATE_CONTROL, &full_otp_update, 1));
-    TRY(activate(panel, CMD_MASTER_ACTIVATE));
+    TRY(set_cursor(panel, 0, 0));
+    TRY(write_plane(panel, CMD_WRITE_BW_RAM, frame, EPAPER_3IN97_FRAME_BYTES, fill));
+    TRY(set_cursor(panel, 0, 0));
+    TRY(write_plane(panel, CMD_WRITE_REFERENCE_RAM, frame, EPAPER_3IN97_FRAME_BYTES, fill));
+    TRY(run_update(panel, update_mode));
+    panel->update_mode = update_mode;
+    panel->has_reference = true;
     panel->ready = true;
     return ESP_OK;
+}
+
+static esp_err_t configure_partial_window(epaper_3in97_handle_t panel, uint16_t x, uint16_t y,
+                                          uint16_t width, uint16_t height)
+{
+    /* The X address identifies a packed byte by its first pixel. */
+    const uint16_t last_x = x + width - 8;
+    const uint16_t last_y = y + height - 1;
+    const uint8_t x_range[] = { x & 0xff, x >> 8, last_x & 0xff, last_x >> 8 };
+    const uint8_t y_range[] = { y & 0xff, y >> 8, last_y & 0xff, last_y >> 8 };
+    const uint8_t partial_border = 0x80;
+    const uint8_t internal_temperature_sensor = 0x80;
+    const uint8_t x_and_y_increment = 0x03;
+    /* Follow Waveshare's hardware reset between partial updates to retain the RAM image. */
+    TRY(reset_panel(panel));
+    TRY(command(panel, CMD_TEMPERATURE_SOURCE, &internal_temperature_sensor, 1));
+    TRY(command(panel, CMD_BORDER_WAVEFORM, &partial_border, 1));
+    TRY(command(panel, CMD_DATA_ENTRY, &x_and_y_increment, 1));
+    TRY(command(panel, CMD_X_WINDOW, x_range, sizeof(x_range)));
+    return command(panel, CMD_Y_WINDOW, y_range, sizeof(y_range));
 }
 
 static esp_err_t configure_pins(const epaper_3in97_config_t *config)
@@ -277,7 +324,9 @@ esp_err_t epaper_3in97_init(epaper_3in97_handle_t panel)
         return ESP_ERR_INVALID_ARG;
     }
     panel->ready = false;
+    panel->has_reference = false;
     TRY(configure_panel(panel));
+    panel->update_mode = UPDATE_FULL;
     panel->ready = true;
     return ESP_OK;
 }
@@ -287,12 +336,49 @@ esp_err_t epaper_3in97_display(epaper_3in97_handle_t panel, const uint8_t *frame
     if (!frame || size != EPAPER_3IN97_FRAME_BYTES) {
         return ESP_ERR_INVALID_ARG;
     }
-    return refresh(panel, frame, 0);
+    return refresh_full(panel, frame, 0, UPDATE_FULL);
+}
+
+esp_err_t epaper_3in97_display_fast(epaper_3in97_handle_t panel, const uint8_t *frame, size_t size)
+{
+    if (!frame || size != EPAPER_3IN97_FRAME_BYTES) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    return refresh_full(panel, frame, 0, UPDATE_FAST);
+}
+
+esp_err_t epaper_3in97_display_partial(epaper_3in97_handle_t panel, uint16_t x, uint16_t y,
+                                      uint16_t width, uint16_t height, const uint8_t *pixels, size_t size)
+{
+    if (!panel || !pixels || width == 0 || height == 0 ||
+            x % 8 != 0 || width % 8 != 0 ||
+            x + width > EPAPER_3IN97_WIDTH || y + height > EPAPER_3IN97_HEIGHT ||
+            size != (size_t)(width / 8) * height) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (!panel->ready || !panel->has_reference) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    panel->ready = false;
+    TRY(wait_idle(panel));
+    TRY(configure_partial_window(panel, x, y, width, height));
+    TRY(set_cursor(panel, x, y));
+    TRY(write_plane(panel, CMD_WRITE_BW_RAM, pixels, size, 0));
+    TRY(run_update(panel, UPDATE_PARTIAL));
+    /* Synchronize both RAM planes for the next partial refresh. */
+    TRY(set_cursor(panel, x, y));
+    TRY(write_plane(panel, CMD_WRITE_REFERENCE_RAM, pixels, size, 0));
+    TRY(set_cursor(panel, x, y));
+    TRY(write_plane(panel, CMD_WRITE_BW_RAM, pixels, size, 0));
+    panel->update_mode = UPDATE_PARTIAL;
+    panel->ready = true;
+    return ESP_OK;
 }
 
 esp_err_t epaper_3in97_clear(epaper_3in97_handle_t panel, bool white)
 {
-    return refresh(panel, NULL, white ? 0xff : 0);
+    return refresh_full(panel, NULL, white ? 0xff : 0, UPDATE_FULL);
 }
 
 esp_err_t epaper_3in97_sleep(epaper_3in97_handle_t panel)
