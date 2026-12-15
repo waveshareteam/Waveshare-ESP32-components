@@ -4,7 +4,7 @@ dependencies:
     version: "~1.5"
   espressif/esp_lvgl_adapter:
     public: true
-    version: "~0.6"
+    version: ">=0.8.0"
   espressif/i2c_bus:
     public: true
     version: 1.4.*
@@ -17,7 +17,7 @@ dependencies:
   espressif/bq27220:
     public: true
     version: '*'
-  idf: '>=5.3'
+  idf: '>=5.5.5'
 description: Board Support Package (BSP) for Waveshare ESP32-S3-LR1121-OLED-1.54
 repository: git://github.com/waveshareteam/Waveshare-ESP32-components.git
 repository_info:
@@ -28,4 +28,4 @@ tags:
 targets:
 - esp32s3
 url: https://github.com/waveshareteam/Waveshare-ESP32-components
-version: 2.0.2
+version: 2.0.3

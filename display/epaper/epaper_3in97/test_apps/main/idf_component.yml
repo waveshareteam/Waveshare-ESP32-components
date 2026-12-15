@@ -1,0 +1,6 @@
+## IDF Component Manager Manifest File
+dependencies:
+  idf: ">=5.5.6,<6.2"
+  epaper_3in97:
+    version: "*"
+    override_path: "../../../epaper_3in97"

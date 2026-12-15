@@ -1,0 +1,33 @@
+menu "3.97-inch e-paper wiring"
+
+config EPD_SCK_GPIO
+    int "SCK GPIO"
+    default 18 if IDF_TARGET_ESP32
+    default 4
+
+config EPD_MOSI_GPIO
+    int "MOSI GPIO"
+    default 23 if IDF_TARGET_ESP32
+    default 5
+
+config EPD_CS_GPIO
+    int "CS GPIO"
+    default 5 if IDF_TARGET_ESP32
+    default 6
+
+config EPD_DC_GPIO
+    int "D/C GPIO"
+    default 17 if IDF_TARGET_ESP32
+    default 7
+
+config EPD_RESET_GPIO
+    int "RESET GPIO"
+    default 16 if IDF_TARGET_ESP32
+    default 2
+
+config EPD_BUSY_GPIO
+    int "BUSY GPIO"
+    default 4 if IDF_TARGET_ESP32
+    default 3
+
+endmenu

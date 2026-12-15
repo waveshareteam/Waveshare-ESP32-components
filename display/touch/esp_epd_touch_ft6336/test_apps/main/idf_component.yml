@@ -1,0 +1,4 @@
+dependencies:
+  waveshare/esp_epd_touch_ft6336:
+    version: "0.1.0"
+    override_path: "../.."
