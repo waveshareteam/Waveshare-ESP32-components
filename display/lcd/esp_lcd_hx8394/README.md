@@ -10,6 +10,32 @@ Implementation of the HX8394 LCD controller with esp_lcd component.
 
 **Note**: MIPI-DSI interface only supports ESP-IDF v5.3 and above versions.
 
+## Selecting the 720×1280 panel
+
+V1 is the default. Run `idf.py menuconfig` and choose the setting for your project.
+
+- **ESP32-P4-WIFI6-Touch-LCD-5, P4 Nano and P4 Platform** — Open
+  `Component config → Board Support Package(ESP32-P4) → Display → HX8394 panel version`.
+  On Nano and Platform, first select `Waveshare 5-DSI-TOUCH-A Display` under
+  `Select LCD type`. Choose `V2 (65 MHz)` for a V2 panel.
+- **Standalone driver** — Open `Component config → ESP LCD HX8394 configuration`
+  and enable `Use HX8394 V2 panel timing (65 MHz)` for V2.
+
+| Panel | Pixel clock | HSYNC / HBP / HFP (pixels) | VSYNC / VBP / VFP (lines) | DSI per lane |
+| --- | --- | --- | --- | --- |
+| V1 | 58 MHz | 20 / 20 / 40 | 4 / 10 / 24 | 700 Mbps |
+| V2 | 65 MHz | 10 / 30 / 80 | 6 / 12 / 6 | 800 Mbps |
+
+The V2 timing targets 65 MHz / (840 × 1304) ≈ 59.34 Hz. Two lanes at 800 Mbps
+allow for RGB888 at 65 MHz, which requires 780 Mbps per lane during active video.
+
+Use `HX8394_PANEL_BUS_DSI_2CH_CONFIG()` with `HX8394_720_1280_PANEL_DPI_CONFIG(format)`
+to apply both settings. The legacy `HX8394_720_1280_PANEL_30HZ_DPI_CONFIG(format)`
+uses the same selection. If you bypass menuconfig with
+`HX8394_720_1280_PANEL_V1_DPI_CONFIG(format)` or
+`HX8394_720_1280_PANEL_V2_DPI_CONFIG(format)`, set `bus_config.lane_bit_rate_mbps`
+to the matching value in the table before creating the bus.
+
 ## Board-specific I2C initialization
 
 `ESP_LCD_HX8394_SKIP_I2C_INIT` defaults to `n`, so the driver preserves its
@@ -21,7 +47,7 @@ the backward-compatible default.
 ## Add to project
 
 Packages from this repository are uploaded to [Espressif's component service](https://components.espressif.com/).
-You can add them to your project via `idf.py add-dependancy`, e.g.
+You can add them to your project via `idf.py add-dependency`, e.g.
 
 ```
     idf.py add-dependency "waveshare/esp_lcd_hx8394"
@@ -63,14 +89,12 @@ Alternatively, you can create `idf_component.yml`. More is in [Espressif's docum
 
     ESP_LOGI(TAG, "Install HX8394 panel driver");
     esp_lcd_panel_handle_t panel_handle = NULL;
-    const esp_lcd_dpi_panel_config_t dpi_config = HX8394_1024_600_PANEL_30HZ_DPI_CONFIG(EXAMPLE_MIPI_DPI_PX_FORMAT);
+    const esp_lcd_dpi_panel_config_t dpi_config = HX8394_720_1280_PANEL_DPI_CONFIG(EXAMPLE_MIPI_DPI_PX_FORMAT);
     hx8394_vendor_config_t vendor_config = {
-        .flags = {
-            .use_mipi_interface = 1,
-        },
         .mipi_config = {
             .dsi_bus = mipi_dsi_bus,
             .dpi_config = &dpi_config,
+            .lane_num = 2,
         },
     };
     const esp_lcd_panel_dev_config_t panel_config = {
