@@ -135,6 +135,26 @@ menu "Board Support Package(ESP32-P4)"
                 bool "Waveshare 10.1-DSI-TOUCH-B Display"
         endchoice
 
+        config BSP_LCD_HX8394_VERSION_MENU
+            bool
+            default y
+            select ESP_LCD_HX8394_PANEL_FROM_BSP
+
+        choice BSP_LCD_HX8394_VERSION
+            prompt "HX8394 panel version"
+            depends on BSP_LCD_TYPE_720_1280_5_INCH_A
+            default BSP_LCD_HX8394_V1
+            help
+                Select the timing for your 720x1280 LCD module.
+                Keep V1 for the original panel.
+
+            config BSP_LCD_HX8394_V1
+                bool "V1 (58 MHz)"
+            config BSP_LCD_HX8394_V2
+                bool "V2 (65 MHz)"
+                select ESP_LCD_HX8394_PANEL_V2
+        endchoice
+
     endmenu
     
 endmenu

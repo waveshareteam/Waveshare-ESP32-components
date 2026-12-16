@@ -34,11 +34,22 @@ Selection LCD display `Board Support Package(ESP32-P4) --> Display --> Select LC
 - Waveshare 8.8inch DSI LCD Display (ESP32-P4 rev 3.x only)
 - Waveshare 11.9inch DSI LCD Display (ESP32-P4 rev 3.x only)
 
+For `Waveshare 5-DSI-TOUCH-A Display`, open `HX8394 panel version` in the same
+`Display` menu. Keep `V1 (58 MHz)` for the original panel or select `V2 (65 MHz)`.
+A V2 build can also use these settings in `sdkconfig.defaults`.
+
+```ini
+CONFIG_BSP_LCD_TYPE_720_1280_5_INCH_A=y
+CONFIG_BSP_LCD_HX8394_V2=y
+```
+
 Selection color format `Board Support Package(ESP32-P4) --> Display --> Select LCD color format`
 - RGB565 (default)
 - RGB888
 
-Change MIPI DSI lane bitrate `Board Support Package(ESP32-P4) --> Display --> MIPI DSI lane bitrate (Mbps)`
+For 5-DSI-TOUCH-A the panel version sets the DSI lane bitrate automatically
+(700 Mbps for V1 and 800 Mbps for V2). For other displays, use
+`Board Support Package(ESP32-P4) --> Display --> MIPI DSI lane bitrate (Mbps)`.
 - 1500 (default)
 
 ## ESP32-P4 chip revision compatibility
@@ -109,7 +120,7 @@ bsp_display_brightness_set(100);
 |   DISPLAY   |:heavy_check_mark:| [~~waveshare/esp_lcd_jd9365_8~~](https://components.espressif.com/components/waveshare/esp_lcd_jd9365_8) | 1.0.4   |
 |   DISPLAY   |:heavy_check_mark:| [waveshare/esp_lcd_jd9365](https://components.espressif.com/components/waveshare/esp_lcd_jd9365)       | 1.0.3   |
 |   DISPLAY   |:heavy_check_mark:| [waveshare/esp_lcd_ili9881c](https://components.espressif.com/components/waveshare/esp_lcd_ili9881c)     | 1.0.1   |
-|   DISPLAY   |:heavy_check_mark:| [waveshare/esp_lcd_hx8394](https://components.espressif.com/components/waveshare/esp_lcd_hx8394)       | 1.0.2   |
+|   DISPLAY   |:heavy_check_mark:| [waveshare/esp_lcd_hx8394](https://components.espressif.com/components/waveshare/esp_lcd_hx8394)       | ^2.2.0  |
 |   DISPLAY   |:heavy_check_mark:| [waveshare/esp_lcd_dsi](https://components.espressif.com/components/waveshare/esp_lcd_dsi)               | 1.0.3   |
 | LVGL_ADAPTER|:heavy_check_mark:| [espressif/esp_lvgl_adapter](https://components.espressif.com/components/espressif/esp_lvgl_adapter)     | >=0.8.0 |
 |    TOUCH    |:heavy_check_mark:| [espressif/esp_lcd_touch_gt911](https://components.espressif.com/components/espressif/esp_lcd_touch_gt911) | ^1      |

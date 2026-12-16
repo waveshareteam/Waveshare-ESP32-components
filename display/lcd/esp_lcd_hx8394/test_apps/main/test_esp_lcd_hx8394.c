@@ -60,8 +60,32 @@ IRAM_ATTR static bool test_notify_refresh_ready(esp_lcd_panel_handle_t panel, es
     return (need_yield == pdTRUE);
 }
 
+static void check_panel_timing(const esp_lcd_dsi_bus_config_t *bus, const esp_lcd_dpi_panel_config_t *dpi)
+{
+#if CONFIG_ESP_LCD_HX8394_PANEL_V2
+    const bool v2 = true;
+#else
+    const bool v2 = false;
+#endif
+    TEST_ASSERT_EQUAL(2, bus->num_data_lanes);
+    TEST_ASSERT_EQUAL_FLOAT(v2 ? 800 : 700, bus->lane_bit_rate_mbps);
+    TEST_ASSERT_EQUAL_FLOAT(v2 ? 65 : 58, dpi->dpi_clock_freq_mhz);
+    TEST_ASSERT_EQUAL(720, dpi->video_timing.h_size);
+    TEST_ASSERT_EQUAL(1280, dpi->video_timing.v_size);
+    TEST_ASSERT_EQUAL(v2 ? 10 : 20, dpi->video_timing.hsync_pulse_width);
+    TEST_ASSERT_EQUAL(v2 ? 30 : 20, dpi->video_timing.hsync_back_porch);
+    TEST_ASSERT_EQUAL(v2 ? 80 : 40, dpi->video_timing.hsync_front_porch);
+    TEST_ASSERT_EQUAL(v2 ? 6 : 4, dpi->video_timing.vsync_pulse_width);
+    TEST_ASSERT_EQUAL(v2 ? 12 : 10, dpi->video_timing.vsync_back_porch);
+    TEST_ASSERT_EQUAL(v2 ? 6 : 24, dpi->video_timing.vsync_front_porch);
+}
+
 static void test_init_lcd(void)
 {
+    esp_lcd_dsi_bus_config_t bus_config = HX8394_PANEL_BUS_DSI_2CH_CONFIG();
+    esp_lcd_dpi_panel_config_t dpi_config = HX8394_720_1280_PANEL_DPI_CONFIG(TEST_MIPI_DPI_PX_FORMAT);
+    check_panel_timing(&bus_config, &dpi_config);
+
 #if TEST_PIN_NUM_BK_LIGHT >= 0
     ESP_LOGI(TAG, "Turn on LCD backlight");
     gpio_config_t bk_gpio_config = {
@@ -82,7 +106,6 @@ static void test_init_lcd(void)
 #endif
 
     ESP_LOGI(TAG, "Initialize MIPI DSI bus");
-    esp_lcd_dsi_bus_config_t bus_config = HX8394_PANEL_BUS_DSI_2CH_CONFIG();
     TEST_ESP_OK(esp_lcd_new_dsi_bus(&bus_config, &mipi_dsi_bus));
 
     ESP_LOGI(TAG, "Install panel IO");
@@ -90,7 +113,6 @@ static void test_init_lcd(void)
     TEST_ESP_OK(esp_lcd_new_panel_io_dbi(mipi_dsi_bus, &dbi_config, &mipi_dbi_io));
 
     ESP_LOGI(TAG, "Install LCD driver of hx8394");
-    esp_lcd_dpi_panel_config_t dpi_config = HX8394_720_1280_PANEL_30HZ_DPI_CONFIG(TEST_MIPI_DPI_PX_FORMAT);
     hx8394_vendor_config_t vendor_config = {
         .mipi_config = {
             .dsi_bus = mipi_dsi_bus,

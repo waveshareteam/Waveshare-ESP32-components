@@ -1,5 +1,25 @@
 menu "ESP LCD HX8394 configuration"
 
+    config ESP_LCD_HX8394_PANEL_FROM_BSP
+        bool
+        help
+            A BSP with its own panel version menu selects this to hide the
+            standalone setting.
+
+    config ESP_LCD_HX8394_PANEL_V2
+        bool "Use HX8394 V2 panel timing (65 MHz)" if !ESP_LCD_HX8394_PANEL_FROM_BSP
+        default n
+        help
+            Leave disabled for the original V1 panel (58 MHz). This setting
+            controls the default 720x1280 DPI timing and two-lane DSI bitrate.
+
+    config ESP_LCD_HX8394_DSI_LANE_BITRATE_MBPS
+        int
+        default 800 if ESP_LCD_HX8394_PANEL_V2
+        default 700
+        help
+            V2 at 65 MHz with RGB888 needs 65 * 24 / 2 = 780 Mbps per lane.
+
     config ESP_LCD_HX8394_SKIP_I2C_INIT
         bool "Skip board-specific I2C initialization"
         default n

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdint.h>
+#include "sdkconfig.h"
 #include "soc/soc_caps.h"
 
 #if SOC_MIPI_DSI_SUPPORTED
@@ -77,16 +78,20 @@ typedef struct {
 esp_err_t esp_lcd_new_panel_hx8394(const esp_lcd_panel_io_handle_t io, const esp_lcd_panel_dev_config_t *panel_dev_config,
                                    esp_lcd_panel_handle_t *ret_panel);
 
-/**
- * @brief MIPI DSI bus configuration structure
- *
- */
-#define HX8394_PANEL_BUS_DSI_2CH_CONFIG()                 \
-    {                                                     \
-        .bus_id = 0,                                      \
-        .num_data_lanes = 2,                              \
-        .phy_clk_src = 0,      \
-        .lane_bit_rate_mbps = 700,                        \
+/* Preserve the original bus rate for builds without component Kconfig. */
+#ifdef CONFIG_ESP_LCD_HX8394_DSI_LANE_BITRATE_MBPS
+#define HX8394_DSI_LANE_BITRATE_MBPS CONFIG_ESP_LCD_HX8394_DSI_LANE_BITRATE_MBPS
+#else
+#define HX8394_DSI_LANE_BITRATE_MBPS 700
+#endif
+
+/** @brief Two-lane MIPI DSI bus for the selected panel revision. */
+#define HX8394_PANEL_BUS_DSI_2CH_CONFIG()                     \
+    {                                                         \
+        .bus_id = 0,                                          \
+        .num_data_lanes = 2,                                  \
+        .phy_clk_src = 0,                                     \
+        .lane_bit_rate_mbps = HX8394_DSI_LANE_BITRATE_MBPS,   \
     }
 
 /**
@@ -101,33 +106,61 @@ esp_err_t esp_lcd_new_panel_hx8394(const esp_lcd_panel_io_handle_t io, const esp
     }
 
 /**
- * @brief MIPI DPI configuration structure
+ * @brief MIPI DPI configurations for the 720x1280 HX8394 panel revisions.
  *
- * @note  refresh_rate = (dpi_clock_freq_mhz * 1000000) / (h_res + hsync_pulse_width + hsync_back_porch + hsync_front_porch)
- *                                                      / (v_res + vsync_pulse_width + vsync_back_porch + vsync_front_porch)
- *
+ * refresh_rate = pixel_clock_hz / horizontal_total / vertical_total
  */
-#define HX8394_720_1280_PANEL_30HZ_DPI_CONFIG(px_format)            \
+#define HX8394_720_1280_PANEL_V1_DPI_CONFIG(px_format)           \
     {                                                            \
         .dpi_clk_src = MIPI_DSI_DPI_CLK_SRC_DEFAULT,             \
         .dpi_clock_freq_mhz = 58,                                \
         .virtual_channel = 0,                                    \
-        WAVESHARE_LCD_DPI_CONFIG_COLOR_FORMAT(px_format),                               \
+        WAVESHARE_LCD_DPI_CONFIG_COLOR_FORMAT(px_format),        \
         .num_fbs = 1,                                            \
         .video_timing = {                                        \
-            .h_size = 720,                                      \
+            .h_size = 720,                                       \
             .v_size = 1280,                                      \
-            .hsync_back_porch = 20,                             \
+            .hsync_back_porch = 20,                              \
             .hsync_pulse_width = 20,                             \
             .hsync_front_porch = 40,                             \
             .vsync_back_porch = 10,                              \
             .vsync_pulse_width = 4,                              \
             .vsync_front_porch = 24,                             \
         },                                                       \
-        WAVESHARE_LCD_DPI_CONFIG_DMA2D                                 \
+        WAVESHARE_LCD_DPI_CONFIG_DMA2D                           \
     }
+
+#define HX8394_720_1280_PANEL_V2_DPI_CONFIG(px_format)           \
+    {                                                            \
+        .dpi_clk_src = MIPI_DSI_DPI_CLK_SRC_DEFAULT,             \
+        .dpi_clock_freq_mhz = 65,                                \
+        .virtual_channel = 0,                                    \
+        WAVESHARE_LCD_DPI_CONFIG_COLOR_FORMAT(px_format),        \
+        .num_fbs = 1,                                            \
+        .video_timing = {                                        \
+            .h_size = 720,                                       \
+            .v_size = 1280,                                      \
+            .hsync_back_porch = 30,                              \
+            .hsync_pulse_width = 10,                             \
+            .hsync_front_porch = 80,                             \
+            .vsync_back_porch = 12,                              \
+            .vsync_pulse_width = 6,                              \
+            .vsync_front_porch = 6,                              \
+        },                                                       \
+        WAVESHARE_LCD_DPI_CONFIG_DMA2D                           \
+    }
+
+/** Select the panel timing configured in menuconfig. V1 is the default. */
+#if CONFIG_ESP_LCD_HX8394_PANEL_V2
+#define HX8394_720_1280_PANEL_DPI_CONFIG HX8394_720_1280_PANEL_V2_DPI_CONFIG
+#else
+#define HX8394_720_1280_PANEL_DPI_CONFIG HX8394_720_1280_PANEL_V1_DPI_CONFIG
 #endif
+
+/* Backward-compatible name used by existing applications and BSPs. */
+#define HX8394_720_1280_PANEL_30HZ_DPI_CONFIG HX8394_720_1280_PANEL_DPI_CONFIG
 
 #ifdef __cplusplus
 }
 #endif
+#endif // SOC_MIPI_DSI_SUPPORTED
