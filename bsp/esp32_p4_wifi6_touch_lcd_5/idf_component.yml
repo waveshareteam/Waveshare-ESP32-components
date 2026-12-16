@@ -14,7 +14,7 @@ dependencies:
   lvgl/lvgl:
     public: true
     version: '9.5.0'
-  waveshare/esp_lcd_hx8394: "^2.1.0"
+  waveshare/esp_lcd_hx8394: "^2.2.0"
 description: Based on ESP32-P4 chip, waveshare electronics designed a 5-inch screen, highly integrated development board
 repository: https://github.com/waveshareteam/Waveshare-ESP32-components.git
 tags:
@@ -22,4 +22,4 @@ tags:
 targets:
 - esp32p4
 url: https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-5.htm
-version: 1.0.5
+version: 1.1.0

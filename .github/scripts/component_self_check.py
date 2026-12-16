@@ -213,8 +213,8 @@ def check_lcd5_hx8394_contract(upload_dirs):
     root_readme = (REPO / "README.md").read_text(encoding="utf-8")
 
     try:
-        if semver_tuple(hx_manifest.get("version", ""), f"{HX8394_DIR}/idf_component.yml") < (2, 1, 0):
-            errors.append(f"{HX8394_DIR}/idf_component.yml: expected version >= 2.1.0")
+        if semver_tuple(hx_manifest.get("version", ""), f"{HX8394_DIR}/idf_component.yml") < (2, 2, 0):
+            errors.append(f"{HX8394_DIR}/idf_component.yml: expected version >= 2.2.0")
     except RuntimeError as exc:
         errors.append(str(exc))
     if not re.search(r"config ESP_LCD_HX8394_SKIP_I2C_INIT\s+bool.*?default n", hx_kconfig, re.DOTALL):
@@ -253,20 +253,10 @@ def check_lcd5_hx8394_contract(upload_dirs):
     codec_version = codec_dep.get("version") if isinstance(codec_dep, dict) else codec_dep
     if codec_version != "~1.5":
         errors.append(f"{LCD5_BSP_DIR}/idf_component.yml: expected esp_codec_dev ~1.5")
-    hx_dependency = dependencies.get("waveshare/esp_lcd_hx8394")
-    # Accept either the immutable git pin (PR/HIL validation phase) or the
-    # published registry release. The registry rejects components whose
-    # dependencies are git-pinned, so released BSP versions must resolve
-    # esp_lcd_hx8394 from the registry.
-    if hx_dependency != {
-        "git": "https://github.com/waveshareteam/Waveshare-ESP32-components.git",
-        "path": "display/lcd/esp_lcd_hx8394",
-        "version": "fc6e6d2d63aa314cdcec2e8912614aacff2fbd6d",
-    } and hx_dependency != "^2.1.0":
-        errors.append(
-            f"{LCD5_BSP_DIR}/idf_component.yml: expected waveshare/esp_lcd_hx8394"
-            " ^2.1.0 registry dependency (or the immutable HX8394 PR/HIL git pin)"
-        )
+    for directory in (LCD5_BSP_DIR, "bsp/esp32_p4_nano", "bsp/esp32_p4_platform"):
+        manifest = bsp_manifest if directory == LCD5_BSP_DIR else load_manifest_file(REPO / directory / "idf_component.yml")
+        if (manifest.get("dependencies") or {}).get("waveshare/esp_lcd_hx8394") != "^2.2.0":
+            errors.append(f"{directory}/idf_component.yml: expected waveshare/esp_lcd_hx8394 ^2.2.0")
     if bsp_manifest.get("repository") != "https://github.com/waveshareteam/Waveshare-ESP32-components.git":
         errors.append(f"{LCD5_BSP_DIR}/idf_component.yml: expected canonical repository URL")
     bridge = re.compile(
