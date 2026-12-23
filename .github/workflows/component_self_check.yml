@@ -29,6 +29,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
           BUILD_COMPONENT_SCOPE: auto
+          IDF_RELEASE_TOKEN: ${{ github.token }}
         run: python .github/scripts/component_self_check.py
 
   build-components:

@@ -4,6 +4,8 @@ import os
 import re
 import subprocess
 import sys
+import urllib.request
+from http.client import HTTPException
 from pathlib import Path, PurePosixPath
 
 
@@ -12,6 +14,67 @@ SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$")
 COMPONENT_ROOTS = ("bsp", "sensor", "display/lcd", "display/oled", "display/touch", "display/epaper", "lora")
 EPAPER_3IN97_DIR = "display/epaper/epaper_3in97"
 IDF_V6 = "v6.1.1"
+
+# Freeze the dual-version matrix at ddea77d8b8b3. New components stay on
+# the latest stable release even after they merge or a dependency changes.
+DUAL_IDF_COMPONENTS = frozenset({
+    "bsp/esp32_c5_lcd_1_47",
+    "bsp/esp32_c6_touch_amoled_1_32",
+    "bsp/esp32_c6_touch_amoled_1_8",
+    "bsp/esp32_c6_touch_amoled_2_06",
+    "bsp/esp32_p4_nano",
+    "bsp/esp32_p4_platform",
+    "bsp/esp32_p4_wifi6_touch_lcd_3_5",
+    "bsp/esp32_p4_wifi6_touch_lcd_4_3",
+    "bsp/esp32_p4_wifi6_touch_lcd_4b",
+    "bsp/esp32_p4_wifi6_touch_lcd_5",
+    "bsp/esp32_p4_wifi6_touch_lcd_7b",
+    "bsp/esp32_p4_wifi6_touch_lcd_x",
+    "bsp/esp32_p4_wifi6_touch_lcd_xc",
+    "bsp/esp32_s3_cam_ovxxxx",
+    "bsp/esp32_s3_lr1121_oled_1_54",
+    "bsp/esp32_s3_touch_amoled_1_32",
+    "bsp/esp32_s3_touch_amoled_1_75",
+    "bsp/esp32_s3_touch_amoled_1_75c",
+    "bsp/esp32_s3_touch_amoled_1_8",
+    "bsp/esp32_s3_touch_amoled_2_06",
+    "bsp/esp32_s3_touch_amoled_2_16",
+    "bsp/esp32_s3_touch_lcd_1_69",
+    "bsp/esp32_s3_touch_lcd_1_83",
+    "bsp/esp32_s3_touch_lcd_2_8d",
+    "bsp/esp32_s3_touch_lcd_4",
+    "bsp/esp32_s3_touch_lcd_4_3c",
+    "bsp/esp32_s3_touch_lcd_4b",
+    "display/epaper/epaper_1in54",
+    "display/epaper/epaper_1in54g",
+    "display/lcd/esp_lcd_axs15260d",
+    "display/lcd/esp_lcd_dsi",
+    "display/lcd/esp_lcd_hi8561",
+    "display/lcd/esp_lcd_hx8394",
+    "display/lcd/esp_lcd_ili9881c",
+    "display/lcd/esp_lcd_jd9165",
+    "display/lcd/esp_lcd_jd9365",
+    "display/lcd/esp_lcd_jd9365_10_1",
+    "display/lcd/esp_lcd_jd9365_8",
+    "display/lcd/esp_lcd_ota7290b",
+    "display/lcd/esp_lcd_sd5207",
+    "display/lcd/esp_lcd_sh8601",
+    "display/lcd/esp_lcd_st7703",
+    "display/lcd/esp_lcd_st7735",
+    "display/oled/esp_oled_ssd1309",
+    "display/oled/esp_oled_ssd1315",
+    "display/touch/esp_epd_touch_ft6336",
+    "display/touch/esp_lcd_touch_axs15260d",
+    "display/touch/esp_lcd_touch_cst328",
+    "display/touch/esp_lcd_touch_cst3530",
+    "display/touch/esp_lcd_touch_cst9217",
+    "display/touch/esp_lcd_touch_hi8561",
+    "lora/esp_lora_1121",
+    "sensor/custom_io_expander_ch32v003",
+    "sensor/pcf85063a",
+    "sensor/qmi8658",
+})
+
 LCD5_BSP_DIR = "bsp/esp32_p4_wifi6_touch_lcd_5"
 HX8394_DIR = "display/lcd/esp_lcd_hx8394"
 LCD5_REQUIRED_FILES = {
@@ -546,7 +609,87 @@ def check_p4_lcd_x_display_source_compatibility(components):
     return [f"{source_path.relative_to(REPO)}: {error}" for error in p4_lcd_x_display_source_errors(source_path.read_text(encoding="utf-8"))]
 
 
+def latest_idf_release():
+    request = urllib.request.Request("https://api.github.com/repos/espressif/esp-idf/releases/latest")
+    token = os.environ.get("IDF_RELEASE_TOKEN")
+    if token:
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            release = json.load(response)
+    except (OSError, HTTPException, ValueError) as exc:
+        raise RuntimeError(f"Failed to fetch the latest ESP-IDF release: {exc}") from exc
+
+    if not isinstance(release, dict) or release.get("draft") is not False or release.get("prerelease") is not False:
+        raise RuntimeError("Expected a published, stable ESP-IDF release")
+    tag = release.get("tag_name")
+    match = re.fullmatch(r"v([0-9]+)\.([0-9]+)(?:\.[0-9]+)?", tag) if isinstance(tag, str) else None
+    if not match or tuple(map(int, match.groups())) == (5, 5):
+        raise RuntimeError("Expected an ESP-IDF release tag vX.Y or vX.Y.Z outside the v5.5 line")
+    return tag
+
+
+def build_matrix(components):
+    matrix = []
+    latest = None
+    for component in components:
+        if component in DUAL_IDF_COMPONENTS:
+            versions = ("v5.5.5", IDF_V6)
+        elif component == EPAPER_3IN97_DIR:
+            versions = (IDF_V6,)
+        else:
+            if latest is None:
+                latest = latest_idf_release()
+            versions = (latest,)
+        matrix.extend({"component": component, "idf_version": version} for version in versions)
+    return matrix
+
+
+def test_build_matrix():
+    from io import BytesIO
+    from unittest import TestCase
+    from unittest.mock import patch
+
+    test = TestCase()
+    old = "sensor/pcf85063a"
+    new = "display/lcd/esp_lcd_st7123"
+    future = "sensor/future"
+    baseline = [
+        {"component": old, "idf_version": "v5.5.5"},
+        {"component": old, "idf_version": "v6.1.1"},
+        {"component": EPAPER_3IN97_DIR, "idf_version": "v6.1.1"},
+    ]
+    stable = {"draft": False, "prerelease": False, "tag_name": "v6.2"}
+    with patch.object(urllib.request, "urlopen") as fetch:
+        test.assertEqual(build_matrix([]), [])
+        test.assertEqual(build_matrix([old, EPAPER_3IN97_DIR]), baseline)
+        fetch.assert_not_called()
+
+        fetch.return_value = BytesIO(json.dumps(stable).encode())
+        test.assertEqual(build_matrix([old, EPAPER_3IN97_DIR, new, future]), baseline + [
+            {"component": new, "idf_version": "v6.2"},
+            {"component": future, "idf_version": "v6.2"},
+        ])
+        fetch.assert_called_once()
+        fetch.return_value = BytesIO(json.dumps(dict(stable, tag_name="v7.0.1")).encode())
+        test.assertEqual(build_matrix([new]), [{"component": new, "idf_version": "v7.0.1"}])
+
+        for invalid in (
+            [], {}, {"tag_name": "v6.2"}, dict(stable, draft=True), dict(stable, prerelease=True),
+            dict(stable, tag_name=None), dict(stable, tag_name="v6.2-rc1"), dict(stable, tag_name="v5.5.6"),
+        ):
+            fetch.return_value = BytesIO(json.dumps(invalid).encode())
+            with test.assertRaises(RuntimeError):
+                build_matrix([new])
+
+        fetch.side_effect = [BytesIO(b"invalid JSON"), TimeoutError("timed out")]
+        for _ in range(2):
+            with test.assertRaisesRegex(RuntimeError, "Failed to fetch"):
+                build_matrix([new])
+
+
 def run_synthetic_tests():
+    test_build_matrix()
     valid_source = "\n".join((JD9365_ADAPTER, JD9365_COLOR_SELECTION, ILI9881C_COLOR_SELECTION))
     assert not p4_lcd_x_display_source_errors(valid_source), "synthetic JD9365/ILI9881C compatibility source must pass"
     assert p4_lcd_x_display_source_errors(valid_source.replace(JD9365_IDF6_FALLBACK, "", 1)), "missing JD9365 IDF 6 fallback must fail"
@@ -579,10 +722,7 @@ def write_outputs(components):
     output_path = os.environ.get("GITHUB_OUTPUT")
     if not output_path:
         return
-    matrix = []
-    for component in components:
-        idf_versions = (IDF_V6,) if component == EPAPER_3IN97_DIR else ("v5.5.5", IDF_V6)
-        matrix.extend({"component": component, "idf_version": version} for version in idf_versions)
+    matrix = build_matrix(components)
     with open(output_path, "a", encoding="utf-8") as output:
         output.write(f"matrix={json.dumps(matrix)}\n")
         output.write(f"count={len(components)}\n")
