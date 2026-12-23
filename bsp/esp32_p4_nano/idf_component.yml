@@ -30,4 +30,4 @@ tags:
 targets:
 - esp32p4
 url: https://www.waveshare.com/esp32-p4-nano.htm
-version: 3.1.0
+version: 3.1.1

@@ -45,6 +45,91 @@ static esp_err_t panel_dsi_invert_color(esp_lcd_panel_t *panel, bool invert_colo
 static esp_err_t panel_dsi_mirror(esp_lcd_panel_t *panel, bool mirror_x, bool mirror_y);
 static esp_err_t panel_dsi_disp_on_off(esp_lcd_panel_t *panel, bool on_off);
 
+#define LCD_POWER_ADDR 0x45
+
+static esp_err_t lcd_power_probe(i2c_bus_handle_t bus, i2c_bus_device_handle_t device)
+{
+#if CONFIG_I2C_BUS_BACKWARD_CONFIG
+    (void)bus;
+    // Probe with the write address only. No register or data byte follows.
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
+    if (!cmd)
+    {
+        return ESP_ERR_NO_MEM;
+    }
+    esp_err_t ret = i2c_master_start(cmd);
+    if (ret == ESP_OK)
+    {
+        ret = i2c_master_write_byte(cmd, (LCD_POWER_ADDR << 1) | I2C_MASTER_WRITE, true);
+    }
+    if (ret == ESP_OK)
+    {
+        ret = i2c_master_stop(cmd);
+    }
+    if (ret == ESP_OK)
+    {
+        ret = i2c_bus_cmd_begin(device, cmd);
+        if (ret == ESP_FAIL) // Address NACK in the legacy driver
+        {
+            ret = ESP_ERR_NOT_FOUND;
+        }
+    }
+    i2c_cmd_link_delete(cmd);
+    return ret;
+#else
+    (void)device;
+    i2c_master_bus_handle_t master = i2c_bus_get_internal_bus_handle(bus);
+    return master ? i2c_master_probe(master, LCD_POWER_ADDR, 100) : ESP_ERR_INVALID_STATE;
+#endif
+}
+
+static esp_err_t lcd_power_init(void)
+{
+    i2c_config_t conf = {
+        .mode = I2C_MODE_MASTER,
+        .sda_io_num = 7,
+        .scl_io_num = 8,
+        .master.clk_speed = 100000,
+    };
+
+    i2c_bus_handle_t bus = i2c_bus_create(I2C_NUM_1, &conf);
+    i2c_bus_device_handle_t device = bus ? i2c_bus_device_create(bus, LCD_POWER_ADDR, 0) : NULL;
+    if (!device)
+    {
+        return ESP_FAIL;
+    }
+
+    static const struct
+    {
+        uint8_t reg;
+        uint8_t value;
+    } power_sequence[] = {
+        {0xc0, 0x01},
+        {0xc2, 0x01},
+        {0xac, 0x01},
+        {0xab, 0x00},
+        {0xaa, 0x01},
+        {0xad, 0x01},
+    };
+    esp_err_t ret = lcd_power_probe(bus, device);
+    for (size_t i = 0; ret == ESP_OK && i < sizeof(power_sequence) / sizeof(power_sequence[0]); i++)
+    {
+        ret = i2c_bus_write_bytes(device, power_sequence[i].reg, 1, &power_sequence[i].value);
+    }
+
+    // Release only the temporary device. Touch may share the bus.
+    esp_err_t delete_ret = i2c_bus_device_delete(&device);
+    if (ret != ESP_OK && delete_ret != ESP_OK)
+    {
+        ESP_LOGW(TAG, "Failed to delete LCD power device (%s)", esp_err_to_name(delete_ret));
+    }
+    if (ret == ESP_OK && delete_ret == ESP_OK)
+    {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+    return ret == ESP_OK ? delete_ret : ret;
+}
+
 esp_err_t esp_lcd_new_panel_dsi(const esp_lcd_panel_io_handle_t io, const esp_lcd_panel_dev_config_t *panel_dev_config,
                                    esp_lcd_panel_handle_t *ret_panel)
 {
@@ -87,42 +172,18 @@ esp_err_t esp_lcd_new_panel_dsi(const esp_lcd_panel_io_handle_t io, const esp_lc
     dsi->reset_gpio_num = panel_dev_config->reset_gpio_num;
     dsi->flags.reset_level = panel_dev_config->flags.reset_active_high;
 
-    i2c_config_t conf = {
-        .mode = I2C_MODE_MASTER,
-        .sda_io_num = 7,
-        // .sda_pullup_en = GPIO_PULLUP_ENABLE,
-        .scl_io_num = 8,
-        // .scl_pullup_en = GPIO_PULLUP_ENABLE,
-        .master.clk_speed = 100000,
-    };
-
-    i2c_bus_handle_t i2c0_bus = i2c_bus_create(I2C_NUM_1, &conf);
-    i2c_bus_device_handle_t i2c0_device1 = i2c_bus_device_create(i2c0_bus, 0x45, 0);
-
-    uint8_t data = 0x01;
-    i2c_bus_write_bytes(i2c0_device1, 0xc0, 1, &data);
-    i2c_bus_write_bytes(i2c0_device1, 0xc2, 1, &data);
-    i2c_bus_write_bytes(i2c0_device1, 0xac, 1, &data);
-
-    data = 0x00;
-    i2c_bus_write_bytes(i2c0_device1, 0xab, 1, &data);
-
-    data = 0x01;
-    i2c_bus_write_bytes(i2c0_device1, 0xaa, 1, &data);
-//    data = 0x02;
-    i2c_bus_write_bytes(i2c0_device1, 0xad, 1, &data);
-
-    i2c_bus_device_delete(&i2c0_device1);
-//    i2c_bus_delete(&i2c0_bus);
-
-    vTaskDelay(pdMS_TO_TICKS(1000));
+    esp_err_t power_ret = lcd_power_init();
+    if (power_ret != ESP_OK && power_ret != ESP_ERR_NOT_FOUND)
+    {
+        ESP_LOGW(TAG, "Optional LCD power initialization failed (%s)", esp_err_to_name(power_ret));
+    }
 
     // Create MIPI DPI panel
     esp_lcd_panel_handle_t panel_handle = NULL;
     ESP_GOTO_ON_ERROR(esp_lcd_new_panel_dpi(vendor_config->mipi_config.dsi_bus, vendor_config->mipi_config.dpi_config, &panel_handle), err, TAG,
                       "create MIPI DPI panel failed");
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
-    ESP_GOTO_ON_ERROR(esp_lcd_dpi_panel_enable_dma2d(panel_handle), err, TAG, "enable MIPI DPI DMA2D failed");
+    ESP_GOTO_ON_ERROR(esp_lcd_dpi_panel_enable_dma2d(panel_handle), err_dpi, TAG, "enable MIPI DPI DMA2D failed");
 #endif
     ESP_LOGD(TAG, "new MIPI DPI panel @%p", panel_handle);
 
@@ -142,6 +203,10 @@ esp_err_t esp_lcd_new_panel_dsi(const esp_lcd_panel_io_handle_t io, const esp_lc
 
     return ESP_OK;
 
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+err_dpi:
+    ESP_ERROR_CHECK_WITHOUT_ABORT(panel_handle->del(panel_handle));
+#endif
 err:
     if (dsi)
     {
@@ -164,12 +229,16 @@ static esp_err_t panel_dsi_del(esp_lcd_panel_t *panel)
 {
     dsi_panel_t *dsi = (dsi_panel_t *)panel->user_data;
 
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+    // The caller may have already disabled DMA2D. Let DPI deletion check the actual state.
+    esp_err_t ret = esp_lcd_dpi_panel_disable_dma2d(panel);
+    ESP_RETURN_ON_FALSE(ret == ESP_OK || ret == ESP_ERR_INVALID_STATE, ret, TAG, "disable MIPI DPI DMA2D failed");
+#endif
+    ESP_RETURN_ON_ERROR(dsi->del(panel), TAG, "delete MIPI DPI panel failed");
     if (dsi->reset_gpio_num >= 0)
     {
         gpio_reset_pin(dsi->reset_gpio_num);
     }
-    // Delete MIPI DPI panel
-    dsi->del(panel);
     ESP_LOGD(TAG, "del dsi panel @%p", dsi);
     free(dsi);
 

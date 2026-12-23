@@ -62,6 +62,94 @@ static esp_err_t panel_jd9365_8_swap_xy(esp_lcd_panel_t *panel, bool swap_axes);
 static esp_err_t panel_jd9365_8_set_gap(esp_lcd_panel_t *panel, int x_gap, int y_gap);
 static esp_err_t panel_jd9365_8_disp_on_off(esp_lcd_panel_t *panel, bool on_off);
 
+#define LCD_POWER_ADDR 0x45
+
+static esp_err_t lcd_power_probe(i2c_bus_handle_t bus, i2c_bus_device_handle_t device)
+{
+#if CONFIG_I2C_BUS_BACKWARD_CONFIG
+    (void)bus;
+    // Probe with the write address only. No register or data byte follows.
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
+    if (!cmd)
+    {
+        return ESP_ERR_NO_MEM;
+    }
+    esp_err_t ret = i2c_master_start(cmd);
+    if (ret == ESP_OK)
+    {
+        ret = i2c_master_write_byte(cmd, (LCD_POWER_ADDR << 1) | I2C_MASTER_WRITE, true);
+    }
+    if (ret == ESP_OK)
+    {
+        ret = i2c_master_stop(cmd);
+    }
+    if (ret == ESP_OK)
+    {
+        ret = i2c_bus_cmd_begin(device, cmd);
+        if (ret == ESP_FAIL) // Address NACK in the legacy driver
+        {
+            ret = ESP_ERR_NOT_FOUND;
+        }
+    }
+    i2c_cmd_link_delete(cmd);
+    return ret;
+#else
+    (void)device;
+    i2c_master_bus_handle_t master = i2c_bus_get_internal_bus_handle(bus);
+    return master ? i2c_master_probe(master, LCD_POWER_ADDR, 100) : ESP_ERR_INVALID_STATE;
+#endif
+}
+
+static esp_err_t lcd_power_init(void)
+{
+    i2c_config_t conf = {
+        .mode = I2C_MODE_MASTER,
+        .sda_io_num = 7,
+        .scl_io_num = 8,
+        .master.clk_speed = 100000,
+    };
+
+    i2c_bus_handle_t bus = i2c_bus_create(I2C_NUM_1, &conf);
+    i2c_bus_device_handle_t device = bus ? i2c_bus_device_create(bus, LCD_POWER_ADDR, 0) : NULL;
+    if (!device)
+    {
+        return ESP_FAIL;
+    }
+
+    static const struct
+    {
+        uint8_t reg;
+        uint8_t value;
+        uint16_t delay_ms;
+    } power_sequence[] = {
+        {0x95, 0x11, 0},
+        {0x95, 0x17, 0},
+        {0x96, 0x00, 100},
+        {0x96, 0xFF, 0},
+    };
+    esp_err_t ret = lcd_power_probe(bus, device);
+    for (size_t i = 0; ret == ESP_OK && i < sizeof(power_sequence) / sizeof(power_sequence[0]); i++)
+    {
+        ret = i2c_bus_write_bytes(device, power_sequence[i].reg, 1, &power_sequence[i].value);
+        if (ret == ESP_OK && power_sequence[i].delay_ms)
+        {
+            vTaskDelay(pdMS_TO_TICKS(power_sequence[i].delay_ms));
+        }
+    }
+
+    // Release only the temporary device. Touch may share the bus.
+    esp_err_t delete_ret = i2c_bus_device_delete(&device);
+    if (ret != ESP_OK && delete_ret != ESP_OK)
+    {
+        ESP_LOGW(TAG, "Failed to delete LCD power device (%s)", esp_err_to_name(delete_ret));
+    }
+    if (ret == ESP_OK && delete_ret == ESP_OK)
+    {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+    return ret == ESP_OK ? delete_ret : ret;
+}
+
 esp_err_t esp_lcd_new_panel_jd9365_8(const esp_lcd_panel_io_handle_t io, const esp_lcd_panel_dev_config_t *panel_dev_config,
                                    esp_lcd_panel_handle_t *ret_panel)
 {
@@ -121,32 +209,11 @@ esp_err_t esp_lcd_new_panel_jd9365_8(const esp_lcd_panel_io_handle_t io, const e
     jd9365_8->reset_gpio_num = panel_dev_config->reset_gpio_num;
     jd9365_8->flags.reset_level = panel_dev_config->flags.reset_active_high;
 
-    i2c_config_t conf = {
-        .mode = I2C_MODE_MASTER,
-        .sda_io_num = 7,
-        // .sda_pullup_en = GPIO_PULLUP_ENABLE,
-        .scl_io_num = 8,
-        // .scl_pullup_en = GPIO_PULLUP_ENABLE,
-        .master.clk_speed = 100000,
-    };
-
-    i2c_bus_handle_t i2c0_bus = i2c_bus_create(I2C_NUM_1, &conf);
-    i2c_bus_device_handle_t i2c0_device1 = i2c_bus_device_create(i2c0_bus, 0x45, 0);
-
-    uint8_t data = 0x11;
-    i2c_bus_write_bytes(i2c0_device1, 0x95, 1, &data);
-    data = 0x17;
-    i2c_bus_write_bytes(i2c0_device1, 0x95, 1, &data);
-    data = 0x00;
-    i2c_bus_write_bytes(i2c0_device1, 0x96, 1, &data);
-    vTaskDelay(pdMS_TO_TICKS(100));
-    data = 0xFF;
-    i2c_bus_write_bytes(i2c0_device1, 0x96, 1, &data);
-
-    i2c_bus_device_delete(&i2c0_device1);
-    // i2c_bus_delete(&i2c0_bus);
-
-    vTaskDelay(pdMS_TO_TICKS(1000));
+    esp_err_t power_ret = lcd_power_init();
+    if (power_ret != ESP_OK && power_ret != ESP_ERR_NOT_FOUND)
+    {
+        ESP_LOGW(TAG, "Optional LCD power initialization failed (%s)", esp_err_to_name(power_ret));
+    }
 
     // Create MIPI DPI panel
     esp_lcd_panel_handle_t panel_handle = NULL;
@@ -387,12 +454,11 @@ static esp_err_t panel_jd9365_8_del(esp_lcd_panel_t *panel)
 {
     jd9365_8_panel_t *jd9365_8 = (jd9365_8_panel_t *)panel->user_data;
 
+    ESP_RETURN_ON_ERROR(jd9365_8->del(panel), TAG, "delete MIPI DPI panel failed");
     if (jd9365_8->reset_gpio_num >= 0)
     {
         gpio_reset_pin(jd9365_8->reset_gpio_num);
     }
-    // Delete MIPI DPI panel
-    jd9365_8->del(panel);
 
     ESP_LOGD(TAG, "del jd9365_8 panel @%p", jd9365_8);
     free(jd9365_8);

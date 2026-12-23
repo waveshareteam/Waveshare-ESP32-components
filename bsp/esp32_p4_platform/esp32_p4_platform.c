@@ -194,6 +194,7 @@ esp_err_t bsp_i2c_init(void)
 esp_err_t bsp_i2c_deinit(void)
 {
     BSP_ERROR_CHECK_RETURN_ERR(i2c_del_master_bus(i2c_handle));
+    i2c_handle = NULL;
     i2c_initialized = false;
     return ESP_OK;
 }
@@ -436,8 +437,43 @@ esp_codec_dev_handle_t bsp_audio_codec_microphone_init(void)
 
 esp_err_t bsp_display_brightness_init(void)
 {
-    bsp_i2c_init();
-    return ESP_OK;
+    return bsp_i2c_init();
+}
+
+static esp_err_t bsp_lcd_write_registers(const uint8_t cmds[][2], size_t count)
+{
+    if (!i2c_initialized || !i2c_handle)
+    {
+        return ESP_ERR_INVALID_STATE;
+    }
+    const uint8_t chip_addr = 0x45;
+    esp_err_t ret = bsp_i2c_device_probe(chip_addr);
+    if (ret != ESP_OK)
+    {
+        return ret;
+    }
+
+    i2c_device_config_t i2c_dev_conf = {
+        .scl_speed_hz = 100 * 1000,
+        .device_address = chip_addr,
+    };
+    i2c_master_dev_handle_t dev_handle = NULL;
+    ret = i2c_master_bus_add_device(i2c_handle, &i2c_dev_conf, &dev_handle);
+    if (ret != ESP_OK)
+    {
+        return ret;
+    }
+
+    for (size_t i = 0; i < count; i++)
+    {
+        ret = i2c_master_transmit(dev_handle, cmds[i], sizeof(cmds[i]), 50);
+        if (ret != ESP_OK)
+        {
+            break;
+        }
+    }
+    esp_err_t cleanup_ret = i2c_master_bus_rm_device(dev_handle);
+    return ret != ESP_OK ? ret : cleanup_ret;
 }
 
 esp_err_t bsp_display_brightness_set(int brightness_percent)
@@ -452,31 +488,8 @@ esp_err_t bsp_display_brightness_set(int brightness_percent)
     }
 
     uint8_t data = (uint8_t)(255 * brightness_percent * 0.01);
-    uint8_t chip_addr = 0x45;
-    uint8_t data_addr = 0x96;
-    uint8_t data_to_send[2] = {data_addr, data};
-
-    i2c_device_config_t i2c_dev_conf = {
-        .scl_speed_hz = 100 * 1000,
-        .device_address = chip_addr,
-    };
-
-    i2c_master_dev_handle_t dev_handle = NULL;
-    if (i2c_master_bus_add_device(i2c_handle, &i2c_dev_conf, &dev_handle) != ESP_OK)
-    {
-        return ESP_FAIL;
-    }
-
-    esp_err_t ret = i2c_master_transmit(dev_handle, data_to_send, sizeof(data_to_send), 50);
-    if (ret != ESP_OK)
-    {
-        i2c_master_bus_rm_device(dev_handle);
-        return ret;
-    }
-
-    i2c_master_bus_rm_device(dev_handle);
-
-    return ESP_OK;
+    const uint8_t cmd[][2] = {{0x96, data}};
+    return bsp_lcd_write_registers(cmd, 1);
 }
 
 esp_err_t bsp_display_backlight_off(void)
@@ -545,6 +558,15 @@ esp_err_t bsp_display_new_with_handles(const bsp_display_config_t *config, bsp_l
     ESP_GOTO_ON_ERROR(esp_lcd_new_panel_io_dbi(mipi_dsi_bus, &dbi_config, &io), err, TAG, "New panel IO failed");
 
     esp_lcd_panel_handle_t disp_panel = NULL;
+#if CONFIG_BSP_LCD_TYPE_1024_600_7_INCH_C || CONFIG_BSP_LCD_TYPE_480_800_4_INCH_A || CONFIG_BSP_LCD_TYPE_480_800_4_3_INCH_A
+    static const uint8_t write_cmds[][2] = {{0x95, 0x11}, {0x95, 0x17}, {0x96, 0x00}, {0x96, 0xFF}};
+    esp_err_t power_ret = bsp_lcd_write_registers(write_cmds, sizeof(write_cmds) / sizeof(write_cmds[0]));
+    if (power_ret != ESP_OK)
+    {
+        ESP_LOGW(TAG, "Optional LCD power initialization failed (%s)", esp_err_to_name(power_ret));
+    }
+#endif
+
 #if CONFIG_BSP_LCD_TYPE_800_1280_10_1_INCH_A || CONFIG_BSP_LCD_TYPE_800_1280_8_INCH_A || CONFIG_BSP_LCD_TYPE_720_1280_9_INCH_B || CONFIG_BSP_LCD_TYPE_720_1280_10_1_INCH_B || CONFIG_BSP_LCD_TYPE_720_720_4_INCH || CONFIG_BSP_LCD_TYPE_800_800_3_4_INCH
     ESP_LOGI(TAG, "Install Waveshare LCD control panel");
 #if CONFIG_BSP_LCD_TYPE_720_1280_9_INCH_B || CONFIG_BSP_LCD_TYPE_720_1280_10_1_INCH_B
@@ -669,22 +691,6 @@ esp_err_t bsp_display_new_with_handles(const bsp_display_config_t *config, bsp_l
     ESP_GOTO_ON_ERROR(esp_lcd_panel_disp_on_off(disp_panel, true), err, TAG, "LCD panel ON failed");
 #endif
 #elif CONFIG_BSP_LCD_TYPE_1024_600_7_INCH_C
-    bsp_i2c_init();
-    uint8_t chip_addr = 0x45;
-    uint8_t write_cmds[4][2] = {{0x95, 0x11}, {0x95, 0x17}, {0x96, 0x00}, {0x96, 0xFF}};
-    i2c_device_config_t i2c_dev_conf = {
-        .scl_speed_hz = 100 * 1000,
-        .device_address = chip_addr,
-    };
-    i2c_master_dev_handle_t dev_handle = NULL;
-    if (i2c_master_bus_add_device(i2c_handle, &i2c_dev_conf, &dev_handle) == ESP_OK)
-    {
-        for (uint8_t i = 0; i < 4; i++)
-        {
-            i2c_master_transmit(dev_handle, write_cmds[i], 2, 50);
-        }
-        i2c_master_bus_rm_device(dev_handle);
-    }
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
 #if CONFIG_BSP_LCD_COLOR_FORMAT_RGB888
     esp_lcd_dpi_panel_config_t dpi_config = EK79007_1024_600_PANEL_60HZ_CONFIG_CF(LCD_COLOR_FMT_RGB888);
@@ -749,22 +755,6 @@ esp_err_t bsp_display_new_with_handles(const bsp_display_config_t *config, bsp_l
     ESP_GOTO_ON_ERROR(esp_lcd_panel_disp_on_off(disp_panel, true), err, TAG, "LCD panel ON failed");
 #elif CONFIG_BSP_LCD_TYPE_480_800_4_INCH_A || CONFIG_BSP_LCD_TYPE_480_800_4_3_INCH_A
     ESP_LOGI(TAG, "Install Waveshare 4-DSI-TOUCH-A or 4.3-DSI-TOUCH-A LCD control panel");
-    bsp_i2c_init();
-    uint8_t chip_addr = 0x45;
-    uint8_t write_cmds[4][2] = {{0x95, 0x11}, {0x95, 0x17}, {0x96, 0x00}, {0x96, 0xFF}};
-    i2c_device_config_t i2c_dev_conf = {
-        .scl_speed_hz = 100 * 1000,
-        .device_address = chip_addr,
-    };
-    i2c_master_dev_handle_t dev_handle = NULL;
-    if (i2c_master_bus_add_device(i2c_handle, &i2c_dev_conf, &dev_handle) == ESP_OK)
-    {
-        for (uint8_t i = 0; i < 4; i++)
-        {
-            i2c_master_transmit(dev_handle, write_cmds[i], 2, 50);
-        }
-        i2c_master_bus_rm_device(dev_handle);
-    }
     esp_lcd_dpi_panel_config_t dpi_config = {                                                 
         .dpi_clk_src = MIPI_DSI_DPI_CLK_SRC_DEFAULT,  
         .dpi_clock_freq_mhz = 30,                     
