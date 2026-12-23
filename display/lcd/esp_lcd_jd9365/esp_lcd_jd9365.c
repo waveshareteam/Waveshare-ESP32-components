@@ -218,7 +218,7 @@ esp_err_t esp_lcd_new_panel_jd9365(const esp_lcd_panel_io_handle_t io, const esp
     ESP_GOTO_ON_ERROR(esp_lcd_new_panel_dpi(vendor_config->mipi_config.dsi_bus, vendor_config->mipi_config.dpi_config, &panel_handle), err, TAG,
                       "create MIPI DPI panel failed");
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
-    ESP_GOTO_ON_ERROR(esp_lcd_dpi_panel_enable_dma2d(panel_handle), err, TAG, "enable MIPI DPI DMA2D failed");
+    ESP_GOTO_ON_ERROR(esp_lcd_dpi_panel_enable_dma2d(panel_handle), err_dpi, TAG, "enable MIPI DPI DMA2D failed");
 #endif
     ESP_LOGD(TAG, "new MIPI DPI panel @%p", panel_handle);
 
@@ -238,6 +238,10 @@ esp_err_t esp_lcd_new_panel_jd9365(const esp_lcd_panel_io_handle_t io, const esp
 
     return ESP_OK;
 
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+err_dpi:
+    ESP_ERROR_CHECK_WITHOUT_ABORT(panel_handle->del(panel_handle));
+#endif
 err:
     if (jd9365)
     {
@@ -1525,12 +1529,16 @@ static esp_err_t panel_jd9365_del(esp_lcd_panel_t *panel)
 {
     jd9365_panel_t *jd9365 = (jd9365_panel_t *)panel->user_data;
 
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+    // The caller may have already disabled DMA2D. Let DPI deletion check the actual state.
+    esp_err_t ret = esp_lcd_dpi_panel_disable_dma2d(panel);
+    ESP_RETURN_ON_FALSE(ret == ESP_OK || ret == ESP_ERR_INVALID_STATE, ret, TAG, "disable MIPI DPI DMA2D failed");
+#endif
+    ESP_RETURN_ON_ERROR(jd9365->del(panel), TAG, "delete MIPI DPI panel failed");
     if (jd9365->reset_gpio_num >= 0)
     {
         gpio_reset_pin(jd9365->reset_gpio_num);
     }
-    // Delete MIPI DPI panel
-    jd9365->del(panel);
     ESP_LOGD(TAG, "del jd9365 panel @%p", jd9365);
     free(jd9365);
 

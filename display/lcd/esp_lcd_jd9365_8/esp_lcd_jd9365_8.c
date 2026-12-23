@@ -454,12 +454,11 @@ static esp_err_t panel_jd9365_8_del(esp_lcd_panel_t *panel)
 {
     jd9365_8_panel_t *jd9365_8 = (jd9365_8_panel_t *)panel->user_data;
 
+    ESP_RETURN_ON_ERROR(jd9365_8->del(panel), TAG, "delete MIPI DPI panel failed");
     if (jd9365_8->reset_gpio_num >= 0)
     {
         gpio_reset_pin(jd9365_8->reset_gpio_num);
     }
-    // Delete MIPI DPI panel
-    jd9365_8->del(panel);
 
     ESP_LOGD(TAG, "del jd9365_8 panel @%p", jd9365_8);
     free(jd9365_8);

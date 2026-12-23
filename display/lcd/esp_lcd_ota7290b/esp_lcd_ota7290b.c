@@ -183,7 +183,7 @@ esp_err_t esp_lcd_new_panel_ota7290b(const esp_lcd_panel_io_handle_t io, const e
     ESP_GOTO_ON_ERROR(esp_lcd_new_panel_dpi(vendor_config->mipi_config.dsi_bus, vendor_config->mipi_config.dpi_config, &panel_handle), err, TAG,
                       "create MIPI DPI panel failed");
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
-    ESP_GOTO_ON_ERROR(esp_lcd_dpi_panel_enable_dma2d(panel_handle), err, TAG, "enable MIPI DPI DMA2D failed");
+    ESP_GOTO_ON_ERROR(esp_lcd_dpi_panel_enable_dma2d(panel_handle), err_dpi, TAG, "enable MIPI DPI DMA2D failed");
 #endif
     ESP_LOGD(TAG, "new MIPI DPI panel @%p", panel_handle);
 
@@ -202,6 +202,10 @@ esp_err_t esp_lcd_new_panel_ota7290b(const esp_lcd_panel_io_handle_t io, const e
 
     return ESP_OK;
 
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+err_dpi:
+    ESP_ERROR_CHECK_WITHOUT_ABORT(panel_handle->del(panel_handle));
+#endif
 err:
     if (ota7290b) {
         if (panel_dev_config->reset_gpio_num >= 0) {
@@ -222,7 +226,11 @@ static esp_err_t panel_ota7290b_del(esp_lcd_panel_t *panel)
 {
     ota7290b_panel_t *ota7290b = (ota7290b_panel_t *)panel->user_data;
 
-    // Delete MIPI DPI panel
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+    // The caller may have already disabled DMA2D. Let DPI deletion check the actual state.
+    esp_err_t ret = esp_lcd_dpi_panel_disable_dma2d(panel);
+    ESP_RETURN_ON_FALSE(ret == ESP_OK || ret == ESP_ERR_INVALID_STATE, ret, TAG, "disable MIPI DPI DMA2D failed");
+#endif
     ESP_RETURN_ON_ERROR(ota7290b->del(panel), TAG, "del ota7290b panel failed");
     if (ota7290b->reset_gpio_num >= 0) {
         gpio_reset_pin(ota7290b->reset_gpio_num);
