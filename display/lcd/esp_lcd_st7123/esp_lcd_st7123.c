@@ -201,11 +201,10 @@ static esp_err_t panel_st7123_del(esp_lcd_panel_t *panel)
 {
     st7123_panel_t *st7123 = (st7123_panel_t *)panel->user_data;
 
+    ESP_RETURN_ON_ERROR(st7123->del(panel), TAG, "delete MIPI DPI panel failed");
     if (st7123->reset_gpio_num >= 0) {
         gpio_reset_pin(st7123->reset_gpio_num);
     }
-    // Delete MIPI DPI panel
-    st7123->del(panel);
     ESP_LOGD(TAG, "del st7123 panel @%p", st7123);
     free(st7123);
 

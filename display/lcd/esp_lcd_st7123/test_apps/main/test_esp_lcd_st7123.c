@@ -86,6 +86,17 @@ void app_main(void)
         .vendor_config = &vendor,
     };
     esp_lcd_panel_handle_t panel = NULL;
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+    // Exercise deletion before panel initialization starts frame transfers.
+    ESP_ERROR_CHECK(esp_lcd_new_panel_st7123(io, &config, &panel));
+    ESP_ERROR_CHECK(esp_lcd_dpi_panel_enable_dma2d(panel));
+    ESP_LOGI(TAG, "Expect ESP_ERR_INVALID_STATE while DMA2D is enabled");
+    ESP_ERROR_CHECK(esp_lcd_panel_del(panel) == ESP_ERR_INVALID_STATE ? ESP_OK : ESP_FAIL);
+    ESP_ERROR_CHECK(esp_lcd_dpi_panel_disable_dma2d(panel));
+    ESP_ERROR_CHECK(esp_lcd_panel_del(panel));
+    panel = NULL;
+    ESP_LOGI(TAG, "Panel delete retry succeeded after disabling DMA2D");
+#endif
     ESP_ERROR_CHECK(esp_lcd_new_panel_st7123(io, &config, &panel));
     ESP_ERROR_CHECK(esp_lcd_panel_reset(panel));
     ESP_ERROR_CHECK(esp_lcd_panel_init(panel));
