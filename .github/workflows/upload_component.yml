@@ -35,6 +35,7 @@ jobs:
             display/lcd/esp_lcd_ota7290b;
             display/lcd/esp_lcd_sd5207;
             display/lcd/esp_lcd_sh8601;
+            display/lcd/esp_lcd_st7123;
             display/lcd/esp_lcd_st7703;
             display/lcd/esp_lcd_st7735;
             display/oled/esp_oled_ssd1315;

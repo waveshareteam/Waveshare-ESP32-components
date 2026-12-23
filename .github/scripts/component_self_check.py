@@ -4,14 +4,14 @@ import os
 import re
 import subprocess
 import sys
+import urllib.request
+from http.client import HTTPException
 from pathlib import Path, PurePosixPath
 
 
 REPO = Path.cwd()
 SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$")
 COMPONENT_ROOTS = ("bsp", "sensor", "display/lcd", "display/oled", "display/touch", "display/epaper", "lora")
-EPAPER_3IN97_DIR = "display/epaper/epaper_3in97"
-IDF_V6 = "v6.1.1"
 LCD5_BSP_DIR = "bsp/esp32_p4_wifi6_touch_lcd_5"
 HX8394_DIR = "display/lcd/esp_lcd_hx8394"
 LCD5_REQUIRED_FILES = {
@@ -546,7 +546,80 @@ def check_p4_lcd_x_display_source_compatibility(components):
     return [f"{source_path.relative_to(REPO)}: {error}" for error in p4_lcd_x_display_source_errors(source_path.read_text(encoding="utf-8"))]
 
 
+def latest_idf_release():
+    request = urllib.request.Request("https://api.github.com/repos/espressif/esp-idf/releases/latest")
+    token = os.environ.get("IDF_RELEASE_TOKEN")
+    if token:
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            release = json.load(response)
+    except (OSError, HTTPException, ValueError) as exc:
+        raise RuntimeError(f"Failed to fetch the latest ESP-IDF release: {exc}") from exc
+
+    if not isinstance(release, dict) or release.get("draft") is not False or release.get("prerelease") is not False:
+        raise RuntimeError("Expected a published, stable ESP-IDF release")
+    tag = release.get("tag_name")
+    match = re.fullmatch(r"v([0-9]+)\.[0-9]+(?:\.[0-9]+)?", tag) if isinstance(tag, str) else None
+    if not match or int(match.group(1)) < 6:
+        raise RuntimeError("Expected a stable ESP-IDF v6 or newer tag in vX.Y or vX.Y.Z format")
+    return tag
+
+
+def build_matrix(components):
+    if not components:
+        return []
+    version = latest_idf_release()
+    return [{"component": component, "idf_version": version} for component in components]
+
+
+def test_build_matrix():
+    from io import BytesIO
+    from unittest import TestCase
+    from unittest.mock import patch
+
+    test = TestCase()
+    components = [
+        "sensor/pcf85063a",
+        "display/epaper/epaper_3in97",
+        "display/lcd/esp_lcd_st7123",
+        "sensor/future",
+    ]
+    stable = {"draft": False, "prerelease": False, "tag_name": "v6.2"}
+    with patch.object(urllib.request, "urlopen") as fetch:
+        test.assertEqual(build_matrix([]), [])
+        fetch.assert_not_called()
+
+        fetch.return_value = BytesIO(json.dumps(stable).encode())
+        test.assertEqual(build_matrix(components), [
+            {"component": "sensor/pcf85063a", "idf_version": "v6.2"},
+            {"component": "display/epaper/epaper_3in97", "idf_version": "v6.2"},
+            {"component": "display/lcd/esp_lcd_st7123", "idf_version": "v6.2"},
+            {"component": "sensor/future", "idf_version": "v6.2"},
+        ])
+        fetch.assert_called_once()
+        fetch.return_value = BytesIO(json.dumps(dict(stable, tag_name="v7.0.1")).encode())
+        test.assertEqual(build_matrix(["sensor/pcf85063a"]), [
+            {"component": "sensor/pcf85063a", "idf_version": "v7.0.1"},
+        ])
+
+        for invalid in (
+            [], {}, {"tag_name": "v6.2"}, dict(stable, draft=True), dict(stable, prerelease=True),
+            dict(stable, tag_name=None), dict(stable, tag_name="v6.2-rc1"), dict(stable, tag_name="v5.5.6"),
+            dict(stable, tag_name="v5.6"), dict(stable, tag_name="latest"),
+        ):
+            fetch.return_value = BytesIO(json.dumps(invalid).encode())
+            with test.assertRaises(RuntimeError):
+                build_matrix(components)
+
+        fetch.side_effect = [BytesIO(b"invalid JSON"), TimeoutError("timed out")]
+        for _ in range(2):
+            with test.assertRaisesRegex(RuntimeError, "Failed to fetch"):
+                build_matrix(components)
+
+
 def run_synthetic_tests():
+    test_build_matrix()
     valid_source = "\n".join((JD9365_ADAPTER, JD9365_COLOR_SELECTION, ILI9881C_COLOR_SELECTION))
     assert not p4_lcd_x_display_source_errors(valid_source), "synthetic JD9365/ILI9881C compatibility source must pass"
     assert p4_lcd_x_display_source_errors(valid_source.replace(JD9365_IDF6_FALLBACK, "", 1)), "missing JD9365 IDF 6 fallback must fail"
@@ -579,10 +652,7 @@ def write_outputs(components):
     output_path = os.environ.get("GITHUB_OUTPUT")
     if not output_path:
         return
-    matrix = []
-    for component in components:
-        idf_versions = (IDF_V6,) if component == EPAPER_3IN97_DIR else ("v5.5.5", IDF_V6)
-        matrix.extend({"component": component, "idf_version": version} for version in idf_versions)
+    matrix = build_matrix(components)
     with open(output_path, "a", encoding="utf-8") as output:
         output.write(f"matrix={json.dumps(matrix)}\n")
         output.write(f"count={len(components)}\n")

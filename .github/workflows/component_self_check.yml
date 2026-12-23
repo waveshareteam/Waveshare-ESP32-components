@@ -29,6 +29,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
           BUILD_COMPONENT_SCOPE: auto
+          IDF_RELEASE_TOKEN: ${{ github.token }}
         run: python .github/scripts/component_self_check.py
 
   build-components:
@@ -47,7 +48,7 @@ jobs:
           submodules: recursive
 
       - name: Run PCF85063A host tests
-        if: matrix.component == 'sensor/pcf85063a' && matrix.idf_version == 'v5.5.5'
+        if: matrix.component == 'sensor/pcf85063a'
         shell: bash
         run: |
           . "$IDF_PATH/export.sh"

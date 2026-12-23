@@ -1,0 +1,10 @@
+version: "1.0.2"
+license: "Apache-2.0"
+targets:
+  - esp32p4
+description: "ST7123 MIPI-DSI LCD driver for the Waveshare ESP32-P4-Touch-LCD-6.25"
+url: "https://github.com/waveshareteam/Waveshare-ESP32-components/tree/master/display/lcd/esp_lcd_st7123"
+repository: "https://github.com/waveshareteam/Waveshare-ESP32-components.git"
+issues: "https://github.com/waveshareteam/Waveshare-ESP32-components/issues"
+dependencies:
+  idf: ">=5.5.5"
