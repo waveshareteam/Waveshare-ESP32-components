@@ -1,4 +1,4 @@
-version: "2.1.0"
+version: "2.1.1"
 targets:
   - esp32p4
 description: "Waveshare 7-DSI-TOUCH-A and 5-DSI-TOUCH-B-V2 driver"

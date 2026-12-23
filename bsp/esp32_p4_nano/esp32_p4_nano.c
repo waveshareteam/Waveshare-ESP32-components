@@ -108,6 +108,7 @@ esp_err_t bsp_i2c_init(void)
 esp_err_t bsp_i2c_deinit(void)
 {
     BSP_ERROR_CHECK_RETURN_ERR(i2c_del_master_bus(i2c_handle));
+    i2c_handle = NULL;
     i2c_initialized = false;
     return ESP_OK;
 }
@@ -336,8 +337,7 @@ esp_codec_dev_handle_t bsp_audio_codec_microphone_init(void)
 
 esp_err_t bsp_display_brightness_init(void)
 {
-    bsp_i2c_init();
-    return ESP_OK;
+    return bsp_i2c_init();
 }
 
 esp_err_t bsp_display_brightness_set(int brightness_percent)
@@ -362,28 +362,27 @@ esp_err_t bsp_display_brightness_set(int brightness_percent)
     uint8_t data_to_send[2] = {data_addr, 0xff - data};
 #endif
 
+    if (!i2c_initialized || !i2c_handle) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    esp_err_t ret = i2c_master_probe(i2c_handle, chip_addr, 100);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+
     i2c_device_config_t i2c_dev_conf = {
         .scl_speed_hz = 100 * 1000,
         .device_address = chip_addr,
     };
-
     i2c_master_dev_handle_t dev_handle = NULL;
-    if (i2c_master_bus_add_device(i2c_handle, &i2c_dev_conf, &dev_handle) != ESP_OK)
-    {
-        return ESP_FAIL;
-    }
-
-
-    esp_err_t ret = i2c_master_transmit(dev_handle, data_to_send, sizeof(data_to_send), 50);
-    if (ret != ESP_OK)
-    {
-        i2c_master_bus_rm_device(dev_handle);
+    ret = i2c_master_bus_add_device(i2c_handle, &i2c_dev_conf, &dev_handle);
+    if (ret != ESP_OK) {
         return ret;
     }
 
-    i2c_master_bus_rm_device(dev_handle);
-
-    return ESP_OK;
+    ret = i2c_master_transmit(dev_handle, data_to_send, sizeof(data_to_send), 50);
+    esp_err_t cleanup_ret = i2c_master_bus_rm_device(dev_handle);
+    return ret != ESP_OK ? ret : cleanup_ret;
 }
 
 esp_err_t bsp_display_backlight_off(void)
