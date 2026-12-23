@@ -50,6 +50,7 @@ typedef struct
     struct
     {
         unsigned int reset_level : 1;
+        unsigned int is_5_inch_b_v2 : 1;
     } flags;
     // To save the original functions of MIPI DPI panel
     esp_err_t (*del)(esp_lcd_panel_t *panel);
@@ -122,6 +123,7 @@ esp_err_t esp_lcd_new_panel_ili9881c(const esp_lcd_panel_io_handle_t io, const e
     ili9881c->lane_num = vendor_config->mipi_config.lane_num;
     ili9881c->reset_gpio_num = panel_dev_config->reset_gpio_num;
     ili9881c->flags.reset_level = panel_dev_config->flags.reset_active_high;
+    ili9881c->flags.is_5_inch_b_v2 = vendor_config->is_5_inch_b_v2;
 
     i2c_config_t conf = {
         .mode = I2C_MODE_MASTER,
@@ -132,21 +134,46 @@ esp_err_t esp_lcd_new_panel_ili9881c(const esp_lcd_panel_io_handle_t io, const e
         .master.clk_speed = 100000,
     };
 
-    i2c_bus_handle_t i2c0_bus = i2c_bus_create(I2C_NUM_1, &conf);
-    i2c_bus_device_handle_t i2c0_device1 = i2c_bus_device_create(i2c0_bus, 0x45, 0);
-
-    uint8_t data = 0x11;
-    i2c_bus_write_bytes(i2c0_device1, 0x95, 1, &data);
-    data = 0x17;
-    i2c_bus_write_bytes(i2c0_device1, 0x95, 1, &data);
-    data = 0x00;
-    i2c_bus_write_bytes(i2c0_device1, 0x96, 1, &data);
-    vTaskDelay(pdMS_TO_TICKS(100));
-    data = 0xFF;
-    i2c_bus_write_bytes(i2c0_device1, 0x96, 1, &data);
-
-    i2c_bus_device_delete(&i2c0_device1);
-    // i2c_bus_delete(&i2c0_bus);
+    i2c_bus_handle_t bus = i2c_bus_create(I2C_NUM_1, &conf);
+    i2c_bus_device_handle_t device = bus ? i2c_bus_device_create(bus, 0x45, 0) : NULL;
+    // The 7-inch panel historically treats I2C power control as best effort.
+    ESP_GOTO_ON_FALSE(device || !vendor_config->is_5_inch_b_v2, ESP_FAIL, err, TAG, "create LCD power device failed");
+    static const struct
+    {
+        uint8_t reg;
+        uint8_t value;
+        uint16_t delay_ms;
+    } power_sequence[] = {
+        {0x95, 0x11, 0},
+        {0x95, 0x17, 0},
+        {0x96, 0x00, 100},
+        {0x96, 0xFF, 0},
+    };
+    for (size_t i = 0; i < sizeof(power_sequence) / sizeof(power_sequence[0]); i++)
+    {
+        if (device)
+        {
+            ret = i2c_bus_write_byte(device, power_sequence[i].reg, power_sequence[i].value);
+            if (ret != ESP_OK && vendor_config->is_5_inch_b_v2)
+            {
+                break;
+            }
+        }
+        if (power_sequence[i].delay_ms)
+        {
+            vTaskDelay(pdMS_TO_TICKS(power_sequence[i].delay_ms));
+        }
+    }
+    // Release only the temporary device. The BSP shares this bus with touch.
+    if (device)
+    {
+        esp_err_t delete_ret = i2c_bus_device_delete(&device);
+        if (vendor_config->is_5_inch_b_v2)
+        {
+            ESP_GOTO_ON_ERROR(ret, err, TAG, "LCD power sequence failed");
+            ESP_GOTO_ON_ERROR(delete_ret, err, TAG, "delete LCD power device failed");
+        }
+    }
 
     vTaskDelay(pdMS_TO_TICKS(1000));
 
@@ -414,6 +441,16 @@ static esp_err_t panel_ili9881c_init(esp_lcd_panel_t *panel)
 {
     ili9881c_panel_t *ili9881c = (ili9881c_panel_t *)panel->user_data;
     esp_lcd_panel_io_handle_t io = ili9881c->io;
+    if (ili9881c->flags.is_5_inch_b_v2)
+    {
+        // The 5-DSI-TOUCH-B-V2 needs only these two DCS commands before video starts.
+        ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(io, LCD_CMD_SLPOUT, NULL, 0), TAG, "exit sleep failed");
+        vTaskDelay(pdMS_TO_TICKS(120));
+        ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(io, LCD_CMD_DISPON, NULL, 0), TAG, "display on failed");
+        vTaskDelay(pdMS_TO_TICKS(20));
+        return ili9881c->init(panel);
+    }
+
     const ili9881c_lcd_init_cmd_t *init_cmds = NULL;
     uint16_t init_cmds_size = 0;
     uint8_t lane_command = ILI9881C_DSI_2_LANE;

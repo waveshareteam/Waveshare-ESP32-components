@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 #include "soc/soc_caps.h"
 
@@ -69,6 +70,7 @@ typedef struct {
         const esp_lcd_dpi_panel_config_t *dpi_config;   /*!< MIPI-DPI panel configuration */
         uint8_t  lane_num;                              /*!< Number of MIPI-DSI lanes */
     } mipi_config;
+    bool is_5_inch_b_v2;                            /*!< Use the short 5-DSI-TOUCH-B-V2 startup sequence instead of init_cmds. */
 } ili9881c_vendor_config_t;
 
 /**
@@ -137,6 +139,27 @@ esp_err_t esp_lcd_new_panel_ili9881c(const esp_lcd_panel_io_handle_t io, const e
             .vsync_front_porch = 2,                       \
         },                                                 \
         WAVESHARE_LCD_DPI_CONFIG_DMA2D                           \
+    }
+
+/** @brief Waveshare 5-DSI-TOUCH-B-V2 720x1280 DPI timing. */
+#define ILI9881C_5_INCH_B_V2_DPI_CONFIG(px_format)         \
+    {                                                      \
+        .dpi_clk_src = MIPI_DSI_DPI_CLK_SRC_DEFAULT,       \
+        .dpi_clock_freq_mhz = 65,                          \
+        .virtual_channel = 0,                              \
+        WAVESHARE_LCD_DPI_CONFIG_COLOR_FORMAT(px_format),  \
+        .num_fbs = 1,                                      \
+        .video_timing = {                                  \
+            .h_size = 720,                                 \
+            .v_size = 1280,                                \
+            .hsync_back_porch = 30,                        \
+            .hsync_pulse_width = 10,                       \
+            .hsync_front_porch = 80,                       \
+            .vsync_back_porch = 12,                        \
+            .vsync_pulse_width = 6,                        \
+            .vsync_front_porch = 6,                        \
+        },                                                 \
+        WAVESHARE_LCD_DPI_CONFIG_DMA2D                     \
     }
 #endif
 

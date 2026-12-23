@@ -17,7 +17,7 @@
 #include "esp_lcd_jd9365.h"
 #elif CONFIG_BSP_LCD_TYPE_480_1920_8_8_INCH_A
 #include "esp_lcd_ota7290b.h"
-#elif CONFIG_BSP_LCD_TYPE_720_1280_7_INCH_A
+#elif CONFIG_BSP_LCD_TYPE_720_1280_7_INCH_A || CONFIG_BSP_LCD_TYPE_720_1280_5_INCH_B_V2
 #include "esp_lcd_ili9881c.h"
 #elif CONFIG_BSP_LCD_TYPE_1024_600_7_INCH_C
 #include "esp_lcd_ek79007.h"
@@ -621,13 +621,22 @@ esp_err_t bsp_display_new_with_handles(const bsp_display_config_t *config, bsp_l
     };
     ESP_GOTO_ON_ERROR(esp_lcd_new_panel_ota7290b(io, &lcd_dev_config, &disp_panel), err, TAG, "New LCD panel ILI9881C failed");
     ESP_GOTO_ON_ERROR(esp_lcd_panel_init(disp_panel), err, TAG, "LCD panel init failed");
-#elif CONFIG_BSP_LCD_TYPE_720_1280_7_INCH_A
+#elif CONFIG_BSP_LCD_TYPE_720_1280_7_INCH_A || CONFIG_BSP_LCD_TYPE_720_1280_5_INCH_B_V2
+#if CONFIG_BSP_LCD_TYPE_720_1280_5_INCH_B_V2
+    ESP_LOGI(TAG, "Install Waveshare 5-DSI-TOUCH-B-V2 LCD control panel");
+#if CONFIG_BSP_LCD_COLOR_FORMAT_RGB888
+    esp_lcd_dpi_panel_config_t dpi_config = ILI9881C_5_INCH_B_V2_DPI_CONFIG(LCD_COLOR_PIXEL_FORMAT_RGB888);
+#else
+    esp_lcd_dpi_panel_config_t dpi_config = ILI9881C_5_INCH_B_V2_DPI_CONFIG(LCD_COLOR_PIXEL_FORMAT_RGB565);
+#endif
+#else
     ESP_LOGI(TAG, "Install Waveshare 7-DSI-TOUCH-A LCD control panel");
 
 #if CONFIG_BSP_LCD_COLOR_FORMAT_RGB888
     esp_lcd_dpi_panel_config_t dpi_config = ILI9881C_720_1280_PANEL_60HZ_DPI_CONFIG(LCD_COLOR_PIXEL_FORMAT_RGB888);
 #else
     esp_lcd_dpi_panel_config_t dpi_config = ILI9881C_720_1280_PANEL_60HZ_DPI_CONFIG(LCD_COLOR_PIXEL_FORMAT_RGB565);
+#endif
 #endif
     dpi_config.num_fbs = CONFIG_BSP_LCD_DPI_BUFFER_NUMS;
 
@@ -637,6 +646,9 @@ esp_err_t bsp_display_new_with_handles(const bsp_display_config_t *config, bsp_l
             .dpi_config = &dpi_config,
             .lane_num = 2,
         },
+#if CONFIG_BSP_LCD_TYPE_720_1280_5_INCH_B_V2
+        .is_5_inch_b_v2 = true,
+#endif
     };
     esp_lcd_panel_dev_config_t lcd_dev_config = {
 #if CONFIG_BSP_LCD_COLOR_FORMAT_RGB888
@@ -649,9 +661,13 @@ esp_err_t bsp_display_new_with_handles(const bsp_display_config_t *config, bsp_l
         .vendor_config = &vendor_config,
     };
     ESP_GOTO_ON_ERROR(esp_lcd_new_panel_ili9881c(io, &lcd_dev_config, &disp_panel), err, TAG, "New LCD panel ILI9881C failed");
+#if CONFIG_BSP_LCD_TYPE_720_1280_7_INCH_A
     ESP_GOTO_ON_ERROR(esp_lcd_panel_reset(disp_panel), err, TAG, "LCD panel reset failed");
+#endif
     ESP_GOTO_ON_ERROR(esp_lcd_panel_init(disp_panel), err, TAG, "LCD panel init failed");
+#if CONFIG_BSP_LCD_TYPE_720_1280_7_INCH_A
     ESP_GOTO_ON_ERROR(esp_lcd_panel_disp_on_off(disp_panel, true), err, TAG, "LCD panel ON failed");
+#endif
 #elif CONFIG_BSP_LCD_TYPE_1024_600_7_INCH_C
     bsp_i2c_init();
     uint8_t chip_addr = 0x45;

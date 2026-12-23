@@ -14,7 +14,7 @@ dependencies:
     rules:
       - if: "idf_version >=6.0"
   waveshare/esp_lcd_jd9365: "^2.0.0"
-  waveshare/esp_lcd_ili9881c: "^2.0.0"
+  waveshare/esp_lcd_ili9881c: "^2.1.0"
   waveshare/esp_lcd_dsi: "^2.0.0"
   waveshare/esp_lcd_hx8394: "^2.2.0"
   espressif/esp_lcd_st7701: '*'
@@ -28,4 +28,4 @@ tags:
 targets:
 - esp32p4
 url: https://github.com/waveshareteam/Waveshare-ESP32-components
-version: 2.1.0
+version: 2.2.0
