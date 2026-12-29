@@ -1,0 +1,7 @@
+config CO6300_TEST_DSI_BUS
+    bool "Test CO6300 DSI bus startup on hardware"
+    depends on IDF_TARGET_ESP32P4
+    default n
+    help
+        Enable only on a board with the DSI PHY supply already powered.
+        The test creates and deletes a real DSI bus without driving a panel.
