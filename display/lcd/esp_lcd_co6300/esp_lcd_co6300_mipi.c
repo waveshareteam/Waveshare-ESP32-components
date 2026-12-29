@@ -131,19 +131,15 @@ err:
 static const co6300_lcd_init_cmd_t vendor_specific_init_code_default[] = {
     //  {cmd, { data }, data_size, delay_ms}
     {0xFE, (uint8_t[]){0x00}, 1, 0},
-    {0x11, (uint8_t []){0x00}, 0, 120},// 退出睡眠模式
-    {0x35, (uint8_t[]){0x00}, 1, 0},
-
     {0x2A, (uint8_t[]){0x00, 0x00, 0x01, 0x05}, 4, 0},
     {0x2B, (uint8_t[]){0x00, 0x00, 0x03, 0x9F}, 4, 0},
-    //{0x31, (uint8_t[]){0x00, 0x01, 0x01, 0x04}, 4, 0},
-    //{0x30, (uint8_t[]){0x00, 0x01, 0x03, 0x9E}, 4, 0},
+    {0x31, (uint8_t[]){0x00, 0x0F, 0x01, 0x12}, 4, 0},
+    {0x30, (uint8_t[]){0x00, 0x01, 0x03, 0x9E}, 4, 0},
+    {0x12, (uint8_t[]){0x00}, 1, 0},
+    {0x35, (uint8_t[]){0x00}, 1, 0},
     {0x51, (uint8_t[]){0xFF}, 1, 0},
     {0x11, NULL, 0, 120},
-    {0x63, (uint8_t []){0xFF}, 1, 0},// 设置 HBM 模式下的亮度值
-    {0x29, (uint8_t []){0x00}, 0, 60},// 打开显示器
-    {0x51, (uint8_t []){0xFF}, 1, 0},// 设置正常模式下的亮度值
-    {0x58, (uint8_t []){0x07}, 1, 10},// 设置正常模式下的亮度值
+    {0x29, NULL, 0, 0},
 };
 
 static esp_err_t panel_co6300_del(esp_lcd_panel_t *panel)
