@@ -24,6 +24,7 @@ jobs:
         with:
           directories: >
             display/lcd/esp_lcd_axs15260d;
+            display/lcd/esp_lcd_co6300;
             display/lcd/esp_lcd_dsi;
             display/lcd/esp_lcd_hi8561;
             display/lcd/esp_lcd_hx8394;
