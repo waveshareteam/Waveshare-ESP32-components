@@ -87,10 +87,21 @@ reset pin and private state. Resolve the error and retry with the same handle.
 
 From `test_apps`, run `idf.py set-target esp32p4 build` or
 `idf.py set-target esp32s3 build`. The test compiles the public configuration
-macros without communicating with a display.
+macros without communicating with a display. On either target, run
+`idf.py flash monitor`. The mock IO accepts both window commands, rejects
+the first pixel transfer with `ESP_ERR_NO_MEM`, and accepts the retry.
+Look for both `SPI pixel transfer retry passed` and `QSPI pixel transfer retry passed`.
 
 On ESP32-P4, run `idf.py flash monitor` to exercise the deletion path. The test
 executable replaces the DPI factory with a stub that rejects the first deletion
 with `ESP_ERR_INVALID_STATE` and accepts the second. The first deletion error
 is expected. Look for `DPI delete retry passed` after the retry. This test
 does not enable real DMA2D hardware or require a connected display.
+
+The P4 test also checks that the DSI preset leaves `phy_clk_src` at zero so
+ESP-IDF can select the reference clock for the configured silicon revision.
+To verify bus startup on a rev3.x board, first ensure the DSI PHY supply is
+powered. In `idf.py menuconfig`, select the matching minimum chip revision
+and enable `CO6300_TEST_DSI_BUS`. Run `idf.py build flash monitor` and check
+for `DSI bus startup passed`. This optional test creates and deletes the
+real DSI bus without initializing a display.

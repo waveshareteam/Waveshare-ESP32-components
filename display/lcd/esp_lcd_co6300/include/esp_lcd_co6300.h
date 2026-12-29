@@ -142,12 +142,13 @@ esp_err_t esp_lcd_new_panel_co6300(const esp_lcd_panel_io_handle_t io, const esp
 
 /**
  * @brief MIPI-DSI bus configuration structure
+ * @note Leave phy_clk_src at zero for ESP-IDF's revision-specific clock selection.
  */
 #define CO6300_PANEL_BUS_DSI_1CH_CONFIG()                 \
     {                                                     \
         .bus_id = 0,                                      \
         .num_data_lanes = 1,                              \
-        .phy_clk_src = MIPI_DSI_PHY_CLK_SRC_DEFAULT,      \
+        .phy_clk_src = 0,                                 \
         .lane_bit_rate_mbps = 320,                        \
     }
 
