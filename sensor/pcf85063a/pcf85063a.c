@@ -196,11 +196,17 @@ esp_err_t pcf85063a_get_load_capacitance(pcf85063a_dev_t *dev, pcf85063a_load_ca
 esp_err_t pcf85063a_enable_alarm(pcf85063a_dev_t *dev)
 {
     if (!dev ) return ESP_ERR_INVALID_ARG;
-    
-    uint8_t buf[2] = {PCF85063A_RTC_CTRL_2_ADDR, 
-                        PCF85063A_RTC_CTRL_2_DEFAULT | \
-                        PCF85063A_RTC_CTRL_2_AIE};
-    buf[1] &= ~PCF85063A_RTC_CTRL_2_AF;                    
+
+    // Read current Control_2 register value to preserve MI, HMI, TF and COF
+    uint8_t ctrl2_val;
+    esp_err_t ret = pcf85063a_read_register(dev, PCF85063A_RTC_CTRL_2_ADDR, &ctrl2_val, 1);
+    if (ret != ESP_OK) return ret;
+
+    // Enable the alarm interrupt and clear the alarm flag
+    ctrl2_val |= PCF85063A_RTC_CTRL_2_AIE;
+    ctrl2_val &= ~PCF85063A_RTC_CTRL_2_AF;
+
+    uint8_t buf[2] = {PCF85063A_RTC_CTRL_2_ADDR, ctrl2_val};
     return pcf85063a_write_register(dev, buf, 2);
 }
 
